@@ -74,7 +74,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         hint("Send with"),
         enz_scroll_view(account_picker)
             .axis(enzui_iced_widgets::scroll_view::Axis::Horizontal)
-            .height(Length::Fixed(36.0)),
+            .height(Length::Fixed(enzui_iced_theme::control_scale::control_px(36.0))),
         enz_text_field("To", placeholder, &app.new_recipient, Message::NewRecipient)
             .enabled(!app.new_busy && can_start)
             .on_submit(Message::StartConversation),
