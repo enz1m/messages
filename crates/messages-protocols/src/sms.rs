@@ -28,10 +28,19 @@ pub struct Sms {
     names: Mutex<HashMap<String, String>>,
     /// The user said no (or "not now") to reading texts: don't ask again on every sync
     refused_until: Mutex<Option<std::time::Instant>>,
+    /// Set by the `Changed` signal: texts arrived or were sent since the last read
+    dirty: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// When the texts were last read, and the listener for `Changed` is running
+    last_read: Mutex<Option<std::time::Instant>>,
+    listening: std::sync::atomic::AtomicBool,
 }
 
 /// How long a refusal holds before Messages may ask again
 const ASK_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Messages syncs every account every 2 s; texts are only re-read when the phone says something
+/// changed (`Changed` signal), or this long after the last read as a fallback
+const REFRESH_FALLBACK: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Sms {
     pub fn new(config: ConnectionConfig, _token: Option<String>) -> Result<Self, AdapterError> {
@@ -40,6 +49,9 @@ impl Sms {
             conn: tokio::sync::OnceCell::new(),
             names: Mutex::new(HashMap::new()),
             refused_until: Mutex::new(None),
+            dirty: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            last_read: Mutex::new(None),
+            listening: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -179,7 +191,31 @@ impl Adapter for Sms {
     }
 
     async fn sync(&self, cursor: Option<&str>) -> Result<SyncBatch, AdapterError> {
+        use std::sync::atomic::Ordering;
+        // listen for the phone's `Changed` once (a background task sets `dirty`)
+        if !self.listening.swap(true, Ordering::Relaxed)
+            && let Ok(c) = self.conn().await
+        {
+            let dirty = self.dirty.clone();
+            tokio::spawn(async move {
+                use futures_util::StreamExt;
+                let Ok(p) = MessagesProxy::new(&c).await else { return };
+                let Ok(mut changes) = p.receive_changed().await else { return };
+                while changes.next().await.is_some() {
+                    dirty.store(true, Ordering::Relaxed);
+                }
+            });
+        }
+        let stale = self.last_read.lock().ok().and_then(|t| *t).is_none_or(|t| t.elapsed() > REFRESH_FALLBACK);
+        if cursor.is_some() && !self.dirty.load(Ordering::Relaxed) && !stale {
+            // nothing new: the same cursor, no reads (Messages ticks every 2 s)
+            return Ok(SyncBatch { cursor: cursor.map(str::to_owned), user_id: Some(self.config.user_id.clone()), ..Default::default() });
+        }
+        self.dirty.store(false, Ordering::Relaxed);
         let all = self.all().await?;
+        if let Ok(mut t) = self.last_read.lock() {
+            *t = Some(std::time::Instant::now());
+        }
         let newest = all.last().map(|m| m.timestamp_ms).unwrap_or(0);
         let since: i64 = cursor.and_then(|c| c.parse().ok()).unwrap_or(-1);
         let mut batch = SyncBatch { cursor: Some(newest.to_string()), user_id: Some(self.config.user_id.clone()), ..Default::default() };
