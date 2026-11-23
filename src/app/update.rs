@@ -54,8 +54,14 @@ impl App {
             ) if enzui_iced_widgets::phone::is_phone()
                 && enzui_iced_widgets::phone::is_back_key(key, modifiers) =>
             {
-                // phone Back: a dialog / menu closes, then the open conversation goes back to the
-                // list; at the list nothing happens and the system leaves the app
+                // phone Back: the in-app file chooser, a dialog / menu closes, then the open
+                // conversation goes back to the list; at the list nothing happens and the system
+                // leaves the app
+                if self.chooser.is_fallback_open() {
+                    return self.update(Message::ChooserEvent(
+                        enzui_iced_widgets::file_chooser::FallbackEvent::Cancel,
+                    ));
+                }
                 if self.dialog.is_some() {
                     return self.close_dialog();
                 }
