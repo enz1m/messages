@@ -118,6 +118,13 @@ impl Sms {
         name
     }
 
+    /// One conversation per person: the same number written nationally ("089…") and
+    /// internationally ("+35389…") compares equal on its last 9 digits, as phones do
+    fn number_key(address: &str) -> String {
+        let digits: String = address.chars().filter(char::is_ascii_digit).collect();
+        if digits.len() >= 9 { digits[digits.len() - 9..].to_owned() } else { address.trim().to_owned() }
+    }
+
     fn timestamp(ms: i64) -> DateTime<Utc> {
         Utc.timestamp_millis_opt(ms).single().unwrap_or_else(Utc::now)
     }
@@ -224,11 +231,19 @@ impl Adapter for Sms {
         if newest <= since {
             return Ok(batch);
         }
-        let mut by_number: BTreeMap<String, Vec<&TextMessage>> = BTreeMap::new();
+        let mut by_key: BTreeMap<String, Vec<&TextMessage>> = BTreeMap::new();
         for m in &all {
-            by_number.entry(m.address.clone()).or_default().push(m);
+            by_key.entry(Self::number_key(&m.address)).or_default().push(m);
         }
-        for (number, texts) in by_number {
+        for (_, texts) in by_key {
+            // the conversation's number: its international form when the phone has one
+            let number = texts
+                .iter()
+                .rev()
+                .map(|m| m.address.clone())
+                .find(|a| a.starts_with('+'))
+                .or_else(|| texts.last().map(|m| m.address.clone()))
+                .unwrap_or_default();
             // after the first sync: only conversations with something new
             if since >= 0 && texts.last().map(|m| m.timestamp_ms).unwrap_or(0) <= since {
                 continue;
@@ -247,7 +262,8 @@ impl Adapter for Sms {
         self.validate_room(room)?;
         let all = self.all().await?;
         let name = self.name_of(&room.room).await;
-        let mut texts: Vec<&TextMessage> = all.iter().filter(|m| m.address == room.room).collect();
+        let key = Self::number_key(&room.room);
+        let mut texts: Vec<&TextMessage> = all.iter().filter(|m| Self::number_key(&m.address) == key).collect();
         if let Some(b) = before
             && let Some(pos) = texts.iter().position(|m| Self::message_id(m) == b)
         {
@@ -274,9 +290,26 @@ impl Adapter for Sms {
     async fn action(&self, room: &RoomKey, action: MessageAction) -> Result<(), AdapterError> {
         match action {
             MessageAction::Read { .. } => {
+                // every form the number was written in (one conversation, see `number_key`)
+                let key = Self::number_key(&room.room);
+                let mut addresses: Vec<String> = self
+                    .all()
+                    .await?
+                    .into_iter()
+                    .map(|m| m.address)
+                    .filter(|a| Self::number_key(a) == key)
+                    .collect();
+                addresses.sort();
+                addresses.dedup();
+                if addresses.is_empty() {
+                    addresses.push(room.room.clone());
+                }
                 let c = self.conn().await?;
                 let p = MessagesProxy::new(&c).await.map_err(|e| self.phone_error(e))?;
-                p.mark_read(&room.room).await.map_err(|e| self.phone_error(e))
+                for address in addresses {
+                    p.mark_read(&address).await.map_err(|e| self.phone_error(e))?;
+                }
+                Ok(())
             }
             MessageAction::Typing { .. } => Ok(()),
             other => Err(AdapterError::Unsupported(format!("Text messages can't do that ({:?}).", other.capability()))),

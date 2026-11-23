@@ -186,6 +186,16 @@ impl App {
                 }
                 continue;
             }
+            // SMS (the phone's own texts) has no credential: it connects straight away, with or
+            // without a keyring (a phone has none until one is installed)
+            if config.protocol.as_str() == "sms" {
+                let account = config.account;
+                self.renew_session(account);
+                self.credential_restoring.insert(account);
+                let session = self.session(account);
+                tasks.push(Task::done(Message::CredentialLoaded(session, Ok(None))));
+                continue;
+            }
             let Some(credentials) = credentials.as_ref() else {
                 continue;
             };
