@@ -193,8 +193,10 @@ impl Adapter for Sms {
     async fn sync(&self, cursor: Option<&str>) -> Result<SyncBatch, AdapterError> {
         use std::sync::atomic::Ordering;
         // listen for the phone's `Changed` once (a background task sets `dirty`)
-        if !self.listening.swap(true, Ordering::Relaxed)
+        // (only once connected: a session bus that wasn't up yet is tried again next sync)
+        if !self.listening.load(Ordering::Relaxed)
             && let Ok(c) = self.conn().await
+            && !self.listening.swap(true, Ordering::Relaxed)
         {
             let dirty = self.dirty.clone();
             tokio::spawn(async move {
