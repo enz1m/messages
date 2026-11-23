@@ -20,6 +20,9 @@ async-trait = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "multipart"] }
 url = "2"
 futures-util = "0.3"
+# SMS through the phone's own services (org.enzim.Phone)
+enzim-phone = { path = "../../../../services/enzim-phone" }
+zbus = { version = "5.18", default-features = false, features = ["tokio"] }
 
 [lints.rust]
 unsafe_code = "forbid"

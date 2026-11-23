@@ -64,7 +64,18 @@ impl Registry {
 impl Default for Registry {
     fn default() -> Self {
         let mut registry = Self::empty();
-        let builtins: [(ProtocolDescriptor, Factory); 3] = [
+        let builtins: [(ProtocolDescriptor, Factory); 4] = [
+            (
+                ProtocolDescriptor {
+                    id: "sms",
+                    name: "SMS",
+                    icon: "message-square",
+                    description: "Texts from this phone's number.",
+                    default_endpoint: "",
+                    setup_hint: "Uses the phone's SIM through enzim phone services.",
+                },
+                |config, token| Ok(Arc::new(crate::sms::Sms::new(config, token)?)),
+            ),
             (
                 ProtocolDescriptor {
                     id: "signal",

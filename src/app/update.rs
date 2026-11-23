@@ -48,6 +48,27 @@ impl App {
                 return self.lifecycle_window(request, window);
             }
             Message::ActivationFinished => {}
+            Message::Shortcut(
+                iced::keyboard::Event::KeyPressed { ref key, modifiers, .. },
+                _,
+            ) if enzui_iced_widgets::phone::is_phone()
+                && enzui_iced_widgets::phone::is_back_key(key, modifiers) =>
+            {
+                // phone Back: a dialog / menu closes, then the open conversation goes back to the
+                // list; at the list nothing happens and the system leaves the app
+                if self.dialog.is_some() {
+                    return self.close_dialog();
+                }
+                if self.popup.is_some() || self.overflow_open || self.sidebar_overflow_open {
+                    self.popup = None;
+                    self.overflow_open = false;
+                    self.sidebar_overflow_open = false;
+                    return Task::none();
+                }
+                if self.show_detail {
+                    return self.reduce(Message::Back);
+                }
+            }
             Message::Shortcut(event, captured) => {
                 let scope = enzui_iced_core::action::KeyRouteScope::new(
                     captured,
@@ -859,9 +880,33 @@ impl App {
                     return Task::batch([theme, self.request_close(id)]);
                 }
                 let sweep = self.sweep_account_erasures();
+                // On the phone, the phone's own texts are an account from the start (SMS)
+                let sms = if enzui_iced_widgets::phone::is_phone()
+                    && !self.persistence_blocked
+                    && !self.connections.iter().any(|c| c.protocol.as_str() == "sms")
+                {
+                    self.install_connection(
+                        messages_protocols::adapter::ConnectionConfig {
+                            account: uuid::Uuid::new_v4(),
+                            protocol: messages_core::ProtocolId::new("sms"),
+                            label: "SMS".into(),
+                            endpoint: String::new(),
+                            user_id: "me".into(),
+                            rooms: Vec::new(),
+                            bot: false,
+                            native_bridge: false,
+                            managed: None,
+                        },
+                        None,
+                        false,
+                    )
+                } else {
+                    Task::none()
+                };
                 return Task::batch([
                     theme,
                     sweep,
+                    sms,
                     self.restore_accounts(),
                     self.save(),
                     self.credential_tasks(),

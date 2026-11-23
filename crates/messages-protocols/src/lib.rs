@@ -13,6 +13,7 @@ pub mod matrix_timeline;
 pub mod media;
 pub mod registry;
 pub mod signal;
+pub mod sms;
 mod signal_contacts;
 mod signal_events;
 mod signal_login;
