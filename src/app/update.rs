@@ -62,8 +62,10 @@ impl App {
                         enzui_iced_widgets::file_chooser::FallbackEvent::Cancel,
                     ));
                 }
-                if self.dialog.is_some() {
-                    return self.close_dialog();
+                // menus first (a context menu, a popup, the overflow menus)
+                if self.context_menu.is_open() {
+                    self.context_menu.close();
+                    return Task::none();
                 }
                 if self.popup.is_some() || self.overflow_open || self.sidebar_overflow_open {
                     self.popup = None;
@@ -71,8 +73,30 @@ impl App {
                     self.sidebar_overflow_open = false;
                     return Task::none();
                 }
+                if self.dialog.is_some() {
+                    // a Settings page goes back to the page list first
+                    if self.dialog == Some(Dialog::Settings) && self.settings_drilled_in {
+                        return self.reduce(Message::SettingsOverview);
+                    }
+                    return self.close_dialog();
+                }
+                // editing a message is cancelled, then a message selection cleared
+                if self.editing.is_some() {
+                    return self.reduce(Message::CancelReply);
+                }
+                if !self.selected_messages.is_empty() {
+                    return self.reduce(Message::ClearMessageSelection);
+                }
+                if self.nav.overlay_open {
+                    self.nav.overlay_open = false;
+                    return Task::none();
+                }
                 if self.show_detail {
                     return self.reduce(Message::Back);
+                }
+                // at the list, a search is cleared before the system leaves the app
+                if !self.search.is_empty() {
+                    return self.reduce(Message::Search(String::new()));
                 }
             }
             Message::Shortcut(event, captured) => {
