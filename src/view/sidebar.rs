@@ -179,6 +179,11 @@ pub(super) fn conversation_list(
                 app.themes.theme().spacing.space4,
             ]),
         );
+    // a phone's bottom bar runs edge to edge like every app's (side padding would inset it 4 px);
+    // the list keeps its inset through its own padding
+    if enzui_iced_widgets::phone::is_phone() {
+        content = content.padding_left_px(0.0).padding_right_px(0.0);
+    }
     if show_sidebar_sample_banner(app, compact) {
         content = content.push(
             container(sample_workspace_banner()).padding(
@@ -198,7 +203,8 @@ pub(super) fn conversation_list(
             container(list)
                 .padding([
                     app.themes.theme().spacing.space2,
-                    app.themes.theme().spacing.space1,
+                    app.themes.theme().spacing.space1
+                        + if enzui_iced_widgets::phone::is_phone() { app.themes.theme().spacing.space1 } else { 0.0 },
                 ])
                 .height(Length::Fill)
                 .into(),
