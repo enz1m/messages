@@ -189,18 +189,71 @@ pub(super) fn conversation_list(
             ),
         );
     }
+    if let Some(chips) = phone_account_chips(app) {
+        content = content.push(chips);
+    }
     content
-        .push(
+        .push(phone_swipe_filters(
+            app,
             container(list)
                 .padding([
                     app.themes.theme().spacing.space2,
                     app.themes.theme().spacing.space1,
                 ])
-                .height(Length::Fill),
-        )
-        .push(account_dock(app, available_width))
+                .height(Length::Fill)
+                .into(),
+        ))
+        .push(if enzui_iced_widgets::phone::is_phone() {
+            phone_filter_nav(app)
+        } else {
+            account_dock(app, available_width)
+        })
         .width(width)
         .into_element()
+}
+
+/// Phone: the conversation filters as a labelled bottom bar (the desktop's icon dock read as a
+/// row of unlabeled circles)
+fn phone_filter_items(app: &App) -> Vec<enzui_iced_widgets::phone::NavItem<Message>> {
+    use enzui_iced_widgets::phone::NavItem;
+    vec![
+        NavItem::new("message-circle", "All", app.filter == Filter::All, Message::Filter(Filter::All)),
+        NavItem::new("mail", "Unread", app.filter == Filter::Unread, Message::Filter(Filter::Unread)),
+        NavItem::new("archive", "Archived", app.filter == Filter::Archived, Message::Filter(Filter::Archived)),
+    ]
+}
+
+fn phone_filter_nav(app: &App) -> Element<'_, Message> {
+    enzui_iced_widgets::phone::enz_bottom_nav(phone_filter_items(app))
+}
+
+/// Phone: the list swipes sideways between the filters
+fn phone_swipe_filters<'a>(app: &'a App, list: Element<'a, Message>) -> Element<'a, Message> {
+    if !enzui_iced_widgets::phone::is_phone() {
+        return list;
+    }
+    let (prev, next) = enzui_iced_widgets::phone::nav_neighbours(&phone_filter_items(app));
+    enzui_iced_widgets::phone::enz_swipe_pages(list, prev, next)
+}
+
+/// Phone: with more than one account, the accounts as one line of filter chips over the list
+fn phone_account_chips(app: &App) -> Option<Element<'_, Message>> {
+    if !enzui_iced_widgets::phone::is_phone() || app.store.accounts.len() < 2 {
+        return None;
+    }
+    let mut chips = vec![("All accounts".to_owned(), app.account_filter.is_none(), Message::AccountFilter(None))];
+    for account in &app.store.accounts {
+        chips.push((
+            account.label.clone(),
+            app.account_filter == Some(account.id),
+            Message::AccountFilter(Some(account.id)),
+        ));
+    }
+    Some(
+        container(enzui_iced_widgets::phone::enz_chip_row(chips))
+            .padding([0.0, app.themes.theme().spacing.space3])
+            .into(),
+    )
 }
 
 struct ConversationRow {
