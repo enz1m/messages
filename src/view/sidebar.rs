@@ -197,25 +197,23 @@ pub(super) fn conversation_list(
     if let Some(chips) = phone_account_chips(app) {
         content = content.push(chips);
     }
-    content
-        .push(phone_swipe_filters(
-            app,
-            container(list)
-                .padding([
-                    app.themes.theme().spacing.space2,
-                    app.themes.theme().spacing.space1
-                        + if enzui_iced_widgets::phone::is_phone() { app.themes.theme().spacing.space1 } else { 0.0 },
-                ])
-                .height(Length::Fill)
-                .into(),
-        ))
-        .push(if enzui_iced_widgets::phone::is_phone() {
-            phone_filter_nav(app)
-        } else {
-            account_dock(app, available_width)
-        })
-        .width(width)
-        .into_element()
+    let list: Element<'_, Message> = container(list)
+        .padding([
+            app.themes.theme().spacing.space2,
+            app.themes.theme().spacing.space1
+                + if enzui_iced_widgets::phone::is_phone() { app.themes.theme().spacing.space1 } else { 0.0 },
+        ])
+        .height(Length::Fill)
+        .into();
+    // Phone: the filters as a bottom bar (solid or floating as Settings says) under / over the list,
+    // which swipes between them
+    if enzui_iced_widgets::phone::is_phone() {
+        return content
+            .push(enzui_iced_widgets::phone::enz_nav_frame(list, phone_filter_items(app), None))
+            .width(width)
+            .into_element();
+    }
+    content.push(list).push(account_dock(app, available_width)).width(width).into_element()
 }
 
 /// Phone: the conversation filters as a labelled bottom bar (the desktop's icon dock read as a
@@ -227,19 +225,6 @@ fn phone_filter_items(app: &App) -> Vec<enzui_iced_widgets::phone::NavItem<Messa
         NavItem::new("mail", "Unread", app.filter == Filter::Unread, Message::Filter(Filter::Unread)),
         NavItem::new("archive", "Archived", app.filter == Filter::Archived, Message::Filter(Filter::Archived)),
     ]
-}
-
-fn phone_filter_nav(app: &App) -> Element<'_, Message> {
-    enzui_iced_widgets::phone::enz_bottom_nav(phone_filter_items(app))
-}
-
-/// Phone: the list swipes sideways between the filters
-fn phone_swipe_filters<'a>(app: &'a App, list: Element<'a, Message>) -> Element<'a, Message> {
-    if !enzui_iced_widgets::phone::is_phone() {
-        return list;
-    }
-    let (prev, next) = enzui_iced_widgets::phone::nav_neighbours(&phone_filter_items(app));
-    enzui_iced_widgets::phone::enz_swipe_pages(list, prev, next)
 }
 
 /// Phone: with more than one account, the accounts as one line of filter chips over the list
