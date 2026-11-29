@@ -740,44 +740,78 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         .font_from_theme(app.themes.theme())
         .on_submit(Message::Send)
         .variant(enzui_iced_widgets::text_area::TextAreaVariant::Plain);
-    let actions = row![emoji]
-        .extend(
-            capabilities
-                .supports(Capability::AttachFiles)
-                .then_some(attachment.into()),
-        )
-        .push(Space::new().width(Length::Fill))
-        .push(
-            iced::widget::mouse_area(
-                enz_toolbar_icon(
-                    if app.editing.is_some() {
-                        "check"
-                    } else {
-                        "send"
-                    },
-                    Message::Send,
-                )
-                .id(WidgetId::new("messages-send"))
-                .aria_label(if app.editing.is_some() {
-                    "Save edit"
-                } else {
-                    "Send message"
-                })
-                .tooltip(if app.editing.is_some() {
-                    "Save edit"
-                } else {
-                    "Send message"
-                })
-                .enabled(send_enabled),
-            )
-            .interaction(if send_enabled {
-                iced::mouse::Interaction::Pointer
+    let send = iced::widget::mouse_area(
+        enz_toolbar_icon(
+            if app.editing.is_some() {
+                "check"
             } else {
-                iced::mouse::Interaction::Idle
-            }),
+                "send"
+            },
+            Message::Send,
         )
-        .spacing(4)
-        .align_y(iced::Alignment::Center);
+        .id(WidgetId::new("messages-send"))
+        .aria_label(if app.editing.is_some() {
+            "Save edit"
+        } else {
+            "Send message"
+        })
+        .tooltip(if app.editing.is_some() {
+            "Save edit"
+        } else {
+            "Send message"
+        })
+        .variant(if send_enabled {
+            enzui_iced_widgets::toolbar_icon::ToolbarIconVariant::Primary
+        } else {
+            enzui_iced_widgets::toolbar_icon::ToolbarIconVariant::Standard
+        })
+        .enabled(send_enabled),
+    )
+    .interaction(if send_enabled {
+        iced::mouse::Interaction::Pointer
+    } else {
+        iced::mouse::Interaction::Idle
+    });
+    // A narrow window (a phone) gets one slim row - emoji, attach, the field,
+    // send - like every phone messenger: the wide layout's tool row under the
+    // field would double the bar's height and leave the send button floating apart
+    // from the text it sends.
+    let compact = app.window_size.width < 760.0;
+    let attach = capabilities
+        .supports(Capability::AttachFiles)
+        .then_some(Element::from(attachment));
+    let (composer, actions): (Element<'_, Message>, Option<Element<'_, Message>>) = if compact {
+        let field = enzui_iced_widgets::surface::enz_surface(composer.into_element())
+            .fill_resolved(|theme| theme.palette().background.weak.color)
+            .border_width(0.0)
+            .padding([0, 4])
+            .radius(20.0)
+            .width(Length::Fill)
+            .into_element();
+        (
+            row![emoji]
+                .extend(attach)
+                .push(field)
+                .push(send)
+                .spacing(2)
+                .align_y(iced::Alignment::Center)
+                .into(),
+            None,
+        )
+    } else {
+        (
+            composer.into_element(),
+            Some(
+                row![emoji]
+                    .extend(attach)
+                    .push(Space::new().width(Length::Fill))
+                    .push(send)
+                    .spacing(4)
+                    .align_y(iced::Alignment::Center)
+                    .into(),
+            ),
+        )
+    };
     let mut draft = column![].spacing(4);
     for file in &room.draft_attachments {
         let attachment = row![
@@ -833,12 +867,13 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         contents =
             contents.push(container(draft).padding(iced::Padding::ZERO.left(12).right(8).top(8)));
     }
-    let composer = container(
-        contents
-            .push(composer.into_element())
+    let contents = contents.push(composer);
+    let contents = match actions {
+        Some(actions) => contents
             .push(container(actions).padding(iced::Padding::ZERO.left(8).right(8).bottom(6))),
-    )
-    .width(Length::Fill);
+        None => contents,
+    };
+    let composer = container(contents).width(Length::Fill);
     let context = if let Some(editing) = &app.editing {
         Some(format!("Editing: {}", editing.body))
     } else {
@@ -865,11 +900,15 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         );
     }
     content = content.push(
-        iced::widget::mouse_area(composer_surface(
-            composer.into(),
-            enzui_iced_theme::text_defaults::shape_radius(|s| s.card),
-            Length::Fill,
-        ))
+        iced::widget::mouse_area(if compact {
+            Element::from(composer)
+        } else {
+            composer_surface(
+                composer.into(),
+                enzui_iced_theme::text_defaults::shape_radius(|s| s.card),
+                Length::Fill,
+            )
+        })
         .on_press(Message::FocusComposer)
         .on_scroll(|_| Message::ComposerScrollBoundary)
         .interaction(iced::mouse::Interaction::Idle),
@@ -878,7 +917,9 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
     let room = room.key.clone();
     let drop_key = (session, room.clone());
     enzui_iced_widgets::file_drop::enz_file_drop_target_with_receipt(
-        container(content).padding([12, 20]).width(Length::Fill),
+        container(content)
+            .padding(if compact { [6, 8] } else { [12, 20] })
+            .width(Length::Fill),
         move |drop| Message::FilesDropped(session, room.clone(), drop),
     )
     .copy_only(true)
