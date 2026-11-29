@@ -41,9 +41,12 @@ pub(super) fn conversation_list(
             item.key(format!("{}:{}", room.key.account, room.key.room))
         })
         .collect();
-    let selected = projected.iter().position(|entry| {
-        app.selected.as_ref() == Some(&app.store.conversations[entry.conv_idx].key)
-    });
+    // The open conversation is marked only beside it (wide window): on a phone the list is shown
+    // on its own, where a kept highlight looks like a stuck press after going back
+    let marked = if app.window_size.width >= 760.0 { app.selected.as_ref() } else { None };
+    let selected = projected
+        .iter()
+        .position(|entry| marked == Some(&app.store.conversations[entry.conv_idx].key));
     let select_keys: Vec<_> = projected
         .iter()
         .map(|entry| app.store.conversations[entry.conv_idx].key.clone())
@@ -82,7 +85,7 @@ pub(super) fn conversation_list(
                 avatar: avatar_tokens(app, &room.title),
                 photo: app.avatar_image(&room.key),
                 // Check text contrast against the selected row's sidebar tint.
-                ink: if app.selected.as_ref() == Some(&room.key) {
+                ink: if marked == Some(&room.key) {
                     enzui_iced_theme::Palette::with_contrast_on(
                         selected_fill(app),
                         app.themes.theme().palette.text,
@@ -91,7 +94,7 @@ pub(super) fn conversation_list(
                 } else {
                     app.themes.theme().palette.text
                 },
-                muted_ink: if app.selected.as_ref() == Some(&room.key) {
+                muted_ink: if marked == Some(&room.key) {
                     app.themes.theme().palette.text_muted_on(selected_fill(app))
                 } else {
                     app.themes.theme().palette.text_muted
