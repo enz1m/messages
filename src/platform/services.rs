@@ -303,12 +303,7 @@ async fn matrix_store_key(
     account: uuid::Uuid,
     directory: &Path,
 ) -> Result<Secret, String> {
-    let keyring = |issue: CredentialIssue| {
-        format!(
-            "{} Matrix keeps its encryption key in the system keyring; unlock it and connect again.",
-            issue.summary
-        )
-    };
+    let keyring = |issue: CredentialIssue| issue.matrix_store_key_guidance().to_owned();
     let legacy = directory.join("database-key");
     match tokio::fs::read_to_string(&legacy).await {
         Ok(key) => {

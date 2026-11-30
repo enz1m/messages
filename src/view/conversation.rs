@@ -22,7 +22,7 @@ pub(super) fn pane<'a>(
                         "messages-connect",
                         Message::Open(Dialog::ConnectAccount),
                     )
-                    .with_label("Add account"),
+                    .with_label(text("messages-connect-account")),
                 )
                 .into_element(),
         )

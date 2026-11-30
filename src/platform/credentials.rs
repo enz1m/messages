@@ -28,13 +28,53 @@ impl CredentialRef {
 pub struct CredentialIssue {
     pub summary: &'static str,
     pub silent: bool,
+    pub cause: KeyringCause,
+}
+
+/// Why the system keyring did not complete an operation, for choosing advice.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KeyringCause {
+    /// The keyring stayed locked or its unlock prompt was dismissed.
+    Locked,
+    /// No Secret Service answered on the session bus.
+    Unavailable,
+    /// Anything else, including an invalid stored value.
+    Other,
 }
 
 impl CredentialIssue {
     fn from_outcome(outcome: &CredentialOutcome) -> Self {
+        let cause = match outcome {
+            CredentialOutcome::UnlockCancelled => KeyringCause::Locked,
+            CredentialOutcome::Unavailable => KeyringCause::Unavailable,
+            CredentialOutcome::Failed(reason) if reason.to_ascii_lowercase().contains("locked") => {
+                KeyringCause::Locked
+            }
+            _ => KeyringCause::Other,
+        };
         Self {
             summary: outcome.user_summary(),
             silent: outcome.is_cancellation(),
+            cause,
+        }
+    }
+
+    /// What a Matrix connection that needs its store key should tell the user.
+    pub fn matrix_store_key_guidance(&self) -> &'static str {
+        match self.cause {
+            KeyringCause::Locked => {
+                "The system keyring is locked, so Matrix cannot open its encrypted storage. \
+                 Press Connect again and unlock the keyring when asked."
+            }
+            KeyringCause::Unavailable => {
+                "The system keyring is not running, so Matrix cannot keep its encryption key. \
+                 Sign out and back in to start the keyring, then press Connect again."
+            }
+            KeyringCause::Other => {
+                "The system keyring could not be opened, so Matrix cannot keep its encryption \
+                 key. Unlock the keyring, or sign out and back in if no unlock prompt \
+                 appears, then press Connect again."
+            }
         }
     }
 }
@@ -85,6 +125,7 @@ impl Credentials {
                 .map_err(|_| CredentialIssue {
                     summary: "The saved credential is invalid.",
                     silent: false,
+                    cause: KeyringCause::Other,
                 }),
             CredentialOutcome::NotFound => Ok(None),
             outcome => Err(CredentialIssue::from_outcome(&outcome)),
@@ -112,6 +153,7 @@ impl Credentials {
                 .map_err(|_| CredentialIssue {
                     summary: "The saved credential is invalid.",
                     silent: false,
+                    cause: KeyringCause::Other,
                 }),
             CredentialOutcome::NotFound => Ok(None),
             outcome => Err(CredentialIssue::from_outcome(&outcome)),
@@ -147,6 +189,47 @@ impl Credentials {
         match self.store.delete(key.store_key()).await {
             CredentialOutcome::Deleted | CredentialOutcome::NotFound => Ok(()),
             outcome => Err(CredentialIssue::from_outcome(&outcome)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod keyring_guidance_tests {
+    use super::*;
+
+    #[test]
+    fn a_locked_or_missing_keyring_names_the_next_step() {
+        for (outcome, cause, step) in [
+            (
+                CredentialOutcome::UnlockCancelled,
+                KeyringCause::Locked,
+                "unlock the keyring when asked",
+            ),
+            (
+                CredentialOutcome::Unavailable,
+                KeyringCause::Unavailable,
+                "Sign out and back in",
+            ),
+            (
+                CredentialOutcome::Failed(
+                    "org.freedesktop.Secret.Error.IsLocked: collection is locked".into(),
+                ),
+                KeyringCause::Locked,
+                "unlock the keyring when asked",
+            ),
+            (
+                CredentialOutcome::Failed("org.freedesktop.DBus.Error.UnknownObject".into()),
+                KeyringCause::Other,
+                "Unlock the keyring",
+            ),
+        ] {
+            let issue = CredentialIssue::from_outcome(&outcome);
+            assert_eq!(issue.cause, cause);
+            let guidance = issue.matrix_store_key_guidance();
+            assert!(guidance.contains(step), "{guidance}");
+            assert!(guidance.contains("Connect again"), "{guidance}");
+            assert!(!guidance.contains("Credential operation"), "{guidance}");
+            assert!(!guidance.contains("org.freedesktop"), "{guidance}");
         }
     }
 }

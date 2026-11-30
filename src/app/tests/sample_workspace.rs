@@ -43,3 +43,35 @@ async fn sample_banner_visibility_and_connect_action_preserve_snapshot_separatio
     assert!(!crate::view::show_sidebar_sample_banner(&app, false));
     assert!(!crate::view::show_sidebar_sample_banner(&app, true));
 }
+
+#[test]
+fn a_first_launch_opens_an_empty_workspace_with_a_connect_action() {
+    if crate::persistence::sample_workspace_requested() {
+        return;
+    }
+    let (app, _) = App::new();
+    assert!(app.store.accounts.is_empty());
+    assert!(app.store.conversations.is_empty());
+    assert!(app.current_room().is_none());
+    assert!(!crate::view::show_sidebar_sample_banner(&app, true));
+
+    let sample = fixture::sample_store();
+    let selected = sample.conversations.first().map(|room| room.key.clone());
+    let mut snapshot = crate::persistence::Snapshot {
+        version: 1,
+        preferences: Default::default(),
+        store: sample,
+        demo: true,
+        selected,
+        dark: None,
+        connections: Vec::new(),
+        credential_keys: Default::default(),
+        credential_cleanup: Vec::new(),
+        account_purges: Vec::new(),
+    };
+    crate::persistence::without_sample_conversations(&mut snapshot);
+    assert!(snapshot.store.accounts.is_empty());
+    assert!(snapshot.store.conversations.is_empty());
+    assert!(snapshot.store.outbox.is_empty());
+    assert!(snapshot.selected.is_none());
+}

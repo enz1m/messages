@@ -83,10 +83,11 @@ WhatsApp calling. Capture begins only when explicitly requested.
 
 ## Accounts and local data
 
-The first launch provides a separate fictional sample workspace. Add accounts in
-Settings → Accounts; Signal and WhatsApp link a mobile account with a QR code.
-Matrix uses the account's homeserver and advertised sign-in methods. Sample
-conversations never send to a provider.
+The first launch opens an empty workspace with a Connect an account action. Add
+accounts there or in Settings → Accounts; Signal and WhatsApp link a mobile account
+with a QR code. Matrix uses the account's homeserver and advertised sign-in
+methods. `MESSAGES_SAMPLE_WORKSPACE=1` opens a separate fictional sample workspace
+for demonstrations and screenshots; its conversations never send to a provider.
 
 State lives in `$XDG_DATA_HOME/enz-messages` (normally
 `~/.local/share/enz-messages`). `MESSAGES_STATE_DIR` selects isolated state for

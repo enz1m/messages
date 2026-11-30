@@ -24,7 +24,7 @@ mod virtualization;
 mod workflows;
 
 fn app_in(directory: &std::path::Path) -> App {
-    let (mut app, _) = App::new();
+    let (mut app, _) = App::sample();
     app.loading = false;
     app.account_form.managed = false;
     app.storage_path = directory.join("state.json");

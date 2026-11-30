@@ -96,7 +96,7 @@ async fn app_history_and_foreground_are_quiet(
     use crate::app::{App, Message};
     use messages_protocols::SyncBatch;
 
-    let (mut app, _) = App::new();
+    let (mut app, _) = App::sample();
     let locale = crate::platform::localization::localizer();
     app.loading = false;
     app.demo = false;
@@ -403,7 +403,7 @@ async fn desktop_notifications_enforce_delivery_policy_and_trusted_server_action
         next(&client, &mut queue).await,
         Some(Event::TestPosted)
     ));
-    let (mut app, _) = crate::app::App::new();
+    let (mut app, _) = crate::app::App::sample();
     let selected = app.selected.clone();
     app.notifications = Some(client.clone());
     server

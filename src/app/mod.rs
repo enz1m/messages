@@ -503,7 +503,23 @@ pub struct App {
 }
 
 impl App {
+    /// The desktop app: an empty first-run workspace, or the sample workspace
+    /// when [`crate::persistence::sample_workspace_requested`] asks for it.
     pub fn new() -> (Self, Task<Message>) {
+        Self::with_store(if crate::persistence::sample_workspace_requested() {
+            messages_core::fixture::sample_store()
+        } else {
+            messages_core::MessageStore::default()
+        })
+    }
+
+    /// The app seeded with the sample workspace's local example conversations.
+    #[cfg(test)]
+    pub fn sample() -> (Self, Task<Message>) {
+        Self::with_store(messages_core::fixture::sample_store())
+    }
+
+    fn with_store(store: messages_core::MessageStore) -> (Self, Task<Message>) {
         let (mut themes, boot) = ThemeIntegration::boot();
         let dark_override =
             std::env::var("MESSAGES_THEME")
@@ -520,7 +536,6 @@ impl App {
                 EnzThemeMode::Light
             }));
         }
-        let store = messages_core::fixture::sample_store();
         let storage_path = crate::persistence::state_path();
         let selected = store.conversations.first().map(|room| room.key.clone());
         let app = Self {

@@ -385,7 +385,7 @@ pub(crate) fn has_conversation_banner(app: &App, room: &messages_core::Conversat
 }
 
 pub(crate) fn show_sidebar_sample_banner(app: &App, compact: bool) -> bool {
-    compact && app.demo
+    compact && app.demo && !app.store.conversations.is_empty()
 }
 
 // The bottom-right corner: a warning stays as a notice until it is closed;

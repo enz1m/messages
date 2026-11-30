@@ -87,7 +87,7 @@ mod tests {
     use super::*;
     #[test]
     fn prolonged_disconnect_warns_once_and_recovery_clears_only_the_owned_notice() {
-        let (mut app, _) = App::new();
+        let (mut app, _) = App::sample();
         let id = app.store.accounts[0].id;
         let session = app.session(id);
         app.notice = None;

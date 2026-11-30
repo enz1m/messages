@@ -42,13 +42,49 @@ pub fn sample_path() -> PathBuf {
     state_path().with_file_name("sample-state.json")
 }
 
+/// Whether this launch shows the local example conversations.
+///
+/// Set `MESSAGES_SAMPLE_WORKSPACE=1` for screenshots and demonstrations; an
+/// ordinary first launch opens an empty workspace.
+pub fn sample_workspace_requested() -> bool {
+    std::env::var_os("MESSAGES_SAMPLE_WORKSPACE").is_some_and(|value| value == "1")
+}
+
 pub async fn load_workspace() -> Result<Option<Snapshot>, String> {
     let saved = load(state_path()).await?;
     if saved.as_ref().is_some_and(|snapshot| !snapshot.demo) {
         return Ok(saved);
     }
     let sample = load(sample_path()).await?;
-    Ok(sample.or(saved))
+    let mut workspace = sample.or(saved);
+    if !sample_workspace_requested()
+        && let Some(snapshot) = workspace.as_mut()
+    {
+        without_sample_conversations(snapshot);
+    }
+    Ok(workspace)
+}
+
+/// Drop the example accounts and their rooms from a first-run snapshot.
+pub fn without_sample_conversations(snapshot: &mut Snapshot) {
+    let store = &mut snapshot.store;
+    store
+        .accounts
+        .retain(|account| account.connection != messages_core::ConnectionState::Demo);
+    let accounts: Vec<_> = store.accounts.iter().map(|account| account.id).collect();
+    store
+        .conversations
+        .retain(|room| accounts.contains(&room.key.account));
+    store
+        .outbox
+        .retain(|item| accounts.contains(&item.request.room.account));
+    if snapshot
+        .selected
+        .as_ref()
+        .is_some_and(|key| !accounts.contains(&key.account))
+    {
+        snapshot.selected = None;
+    }
 }
 
 pub async fn load(path: PathBuf) -> Result<Option<Snapshot>, String> {
