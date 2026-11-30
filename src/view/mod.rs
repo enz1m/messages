@@ -6,6 +6,7 @@ mod conversation;
 mod devices;
 mod dialogs;
 mod new_conversation;
+mod phone;
 mod picker;
 mod settings;
 mod shared;

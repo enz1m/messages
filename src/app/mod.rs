@@ -25,6 +25,7 @@ mod new_conversation;
 mod notice;
 mod notifications;
 mod os_lifecycle;
+mod phone;
 mod presence;
 pub(super) mod previews;
 mod search;

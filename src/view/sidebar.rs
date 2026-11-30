@@ -197,28 +197,11 @@ pub(super) fn conversation_list(
             ),
         );
     }
-    if let Some(chips) = phone_account_chips(app) {
+    if let Some(chips) = super::phone::account_chips(app) {
         content = content.push(chips);
     }
-    let list: Element<'_, Message> = if no_accounts_yet(app) {
-        // Phone: the list is the whole screen, so the "add an account" page the desktop shows in
-        // the conversation pane stands in for the empty list
-        container(
-            enzui_iced_widgets::status_page::enz_status_page("Your conversations, together")
-                .icon("messages-square")
-                .description("Connect Signal, Matrix or WhatsApp to get started.")
-                .primary_action(
-                    enzui_iced_core::Action::new(
-                        "messages-connect-list",
-                        Message::Open(Dialog::ConnectAccount),
-                    )
-                    .with_label("Add account"),
-                )
-                .into_element(),
-        )
-        .center(Length::Fill)
-        .padding([0, 16])
-        .into()
+    let list: Element<'_, Message> = if super::phone::no_accounts_yet(app) {
+        super::phone::no_accounts_page()
     } else {
         container(list)
             .padding([
@@ -233,42 +216,11 @@ pub(super) fn conversation_list(
     // which swipes between them
     if enzui_iced_widgets::phone::is_phone() {
         return content
-            .push(enzui_iced_widgets::phone::enz_nav_frame(list, phone_filter_items(app), None))
+            .push(enzui_iced_widgets::phone::enz_nav_frame(list, super::phone::filter_items(app), None))
             .width(width)
             .into_element();
     }
     content.push(list).push(account_dock(app, available_width)).width(width).into_element()
-}
-
-/// Phone: the conversation filters as a labelled bottom bar (the desktop's icon dock read as a
-/// row of unlabeled circles)
-fn phone_filter_items(app: &App) -> Vec<enzui_iced_widgets::phone::NavItem<Message>> {
-    use enzui_iced_widgets::phone::NavItem;
-    vec![
-        NavItem::new("message-circle", "All", app.filter == Filter::All, Message::Filter(Filter::All)),
-        NavItem::new("mail", "Unread", app.filter == Filter::Unread, Message::Filter(Filter::Unread)),
-        NavItem::new("archive", "Archived", app.filter == Filter::Archived, Message::Filter(Filter::Archived)),
-    ]
-}
-
-/// Phone: with more than one account, the accounts as one line of filter chips over the list
-fn phone_account_chips(app: &App) -> Option<Element<'_, Message>> {
-    if !enzui_iced_widgets::phone::is_phone() || app.store.accounts.len() < 2 {
-        return None;
-    }
-    let mut chips = vec![("All accounts".to_owned(), app.account_filter.is_none(), Message::AccountFilter(None))];
-    for account in &app.store.accounts {
-        chips.push((
-            account.label.clone(),
-            app.account_filter == Some(account.id),
-            Message::AccountFilter(Some(account.id)),
-        ));
-    }
-    Some(
-        container(enzui_iced_widgets::phone::enz_chip_row(chips))
-            .padding([0.0, app.themes.theme().spacing.space3])
-            .into(),
-    )
 }
 
 struct ConversationRow {
@@ -494,12 +446,4 @@ fn selected_fill(app: &App) -> iced::Color {
         enzui_iced_widgets::sidebar_row::selected_tint(p),
         p.surface_alt,
     )
-}
-
-/// A phone with no account connected (and no sample workspace): nothing to list yet
-fn no_accounts_yet(app: &App) -> bool {
-    enzui_iced_widgets::phone::is_phone()
-        && !app.demo
-        && app.store.accounts.is_empty()
-        && app.search.is_empty()
 }
