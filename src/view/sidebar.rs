@@ -200,14 +200,35 @@ pub(super) fn conversation_list(
     if let Some(chips) = phone_account_chips(app) {
         content = content.push(chips);
     }
-    let list: Element<'_, Message> = container(list)
-        .padding([
-            app.themes.theme().spacing.space2,
-            app.themes.theme().spacing.space1
-                + if enzui_iced_widgets::phone::is_phone() { app.themes.theme().spacing.space1 } else { 0.0 },
-        ])
-        .height(Length::Fill)
-        .into();
+    let list: Element<'_, Message> = if no_accounts_yet(app) {
+        // Phone: the list is the whole screen, so the "add an account" page the desktop shows in
+        // the conversation pane stands in for the empty list
+        container(
+            enzui_iced_widgets::status_page::enz_status_page("Your conversations, together")
+                .icon("messages-square")
+                .description("Connect Signal, Matrix or WhatsApp to get started.")
+                .primary_action(
+                    enzui_iced_core::Action::new(
+                        "messages-connect-list",
+                        Message::Open(Dialog::ConnectAccount),
+                    )
+                    .with_label("Add account"),
+                )
+                .into_element(),
+        )
+        .center(Length::Fill)
+        .padding([0, 16])
+        .into()
+    } else {
+        container(list)
+            .padding([
+                app.themes.theme().spacing.space2,
+                app.themes.theme().spacing.space1
+                    + if enzui_iced_widgets::phone::is_phone() { app.themes.theme().spacing.space1 } else { 0.0 },
+            ])
+            .height(Length::Fill)
+            .into()
+    };
     // Phone: the filters as a bottom bar (solid or floating as Settings says) under / over the list,
     // which swipes between them
     if enzui_iced_widgets::phone::is_phone() {
@@ -473,4 +494,12 @@ fn selected_fill(app: &App) -> iced::Color {
         enzui_iced_widgets::sidebar_row::selected_tint(p),
         p.surface_alt,
     )
+}
+
+/// A phone with no account connected (and no sample workspace): nothing to list yet
+fn no_accounts_yet(app: &App) -> bool {
+    enzui_iced_widgets::phone::is_phone()
+        && !app.demo
+        && app.store.accounts.is_empty()
+        && app.search.is_empty()
 }
