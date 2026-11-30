@@ -1,7 +1,27 @@
 [Desktop Entry]
 Type=Application
 Name=Messages
+Name[ar]=الرسائل
+Name[de]=Nachrichten
+Name[es]=Mensajes
+Name[fr]=Messages
+Name[hu]=Üzenetek
+Name[it]=Messaggi
+Name[nl]=Berichten
+Name[pl]=Wiadomości
+Name[pt_BR]=Mensagens
+Name[sv]=Meddelanden
 Comment=One native home for your conversations
+Comment[ar]=مكان واحد لجميع محادثاتك
+Comment[de]=Ein Ort für alle Ihre Unterhaltungen
+Comment[es]=Un solo lugar para tus conversaciones
+Comment[fr]=Un seul endroit pour toutes vos conversations
+Comment[hu]=Egyetlen hely minden beszélgetéséhez
+Comment[it]=Un unico posto per le tue conversazioni
+Comment[nl]=Eén plek voor al uw gesprekken
+Comment[pl]=Jedno miejsce na wszystkie Twoje rozmowy
+Comment[pt_BR]=Um só lugar para suas conversas
+Comment[sv]=En plats för alla dina konversationer
 Exec=enz-messages
 Icon=io.enz.Messages
 Terminal=false
