@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 — 2026-11-30
+
+- Translate the app into the supported desktop languages.
+
 ## 0.1.1
 
 - Messages is available on enzim Apps for Signal, Matrix, and WhatsApp accounts.
