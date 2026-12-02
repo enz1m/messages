@@ -61,9 +61,6 @@ impl From<&str> for Notice {
 }
 
 impl App {
-    // Keeps the toast layer in step with `notice` after every update: a
-    // transient notice gets a toast, and a toast whose notice was replaced or
-    // cleared leaves.
     pub(super) fn present_notice(&mut self) {
         let now = std::time::Instant::now();
         let current = self.notice.as_ref().filter(|notice| notice.transient());

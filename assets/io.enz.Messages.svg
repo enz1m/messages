@@ -14,8 +14,6 @@
     </filter>
   </defs>
 
-  <!-- square keyline; card 84 x 82 (22..106 x 23..105) with a green sheet turned -7 deg;
-       incoming grey bubbles on the left, an outgoing green bubble on the right, typing dots in the last one -->
   <g filter="url(#enz-messages-drop)">
     <rect x="22" y="23" width="84" height="82" rx="9" fill="#34C759" transform="rotate(-7 64 64)"/>
     <rect x="22" y="23" width="84" height="82" rx="9" fill="#FFFFFF"/>

@@ -97,9 +97,7 @@ async fn large_chats_realize_bounded_rows_preserve_each_anchor_and_place_stale_m
     let _ = app.prepare_transcript(false);
     let p = &app.scroll_positions[&first];
     assert_eq!(p.layout.keys[p.layout.model.index_at(p.y).unwrap()], anchor);
-    // A report rendered before the prepend still reaches its own row (now one
-    // further down), never the row that took its old index, and the anchor
-    // row stays where the reader is.
+    // Prepending moves the measured row's index while its report is pending.
     let _ = app.measure_transcript(
         first.clone(),
         old_generation,

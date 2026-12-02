@@ -642,9 +642,7 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
             .into_element();
         dock = dock.push(container(status).padding(iced::Padding::ZERO.left(28).right(28).top(8)));
     }
-    // The composer shares the transcript's reading column (760 px, centred)
-    // instead of spanning the pane: a 1,270 px input under a 760 px column of
-    // messages read as a separate surface.
+    // Match the transcript's reading column to align messages and the composer.
     dock.push(
         container(enzui_iced_widgets::max_width::max_width(
             composer(app, room),

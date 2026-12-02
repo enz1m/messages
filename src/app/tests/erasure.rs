@@ -1,5 +1,4 @@
-//! agent_c/enz-messages#2: removing an account erases its helper storage and
-//! files only behind a durable tombstone and a stop/settlement barrier.
+//! Account erasure waits for a durable tombstone and retired helper and file work.
 
 use super::*;
 
@@ -60,13 +59,11 @@ async fn erasure_removal_stops_the_helper_then_erases_only_that_accounts_storage
     assert!(other_services.join("whatsapp.db").exists());
     assert!(other_files.join("opened/item/report.pdf").exists());
     assert!(app.erase_hosts.is_empty() && app.erasing.is_empty());
-    // The settings row is gone, but the tombstone stays until the next start.
     let snapshot = saved(&app).await;
     assert!(snapshot.store.accounts.is_empty());
     assert_eq!(snapshot.account_purges, [account]);
 
-    // The next start sweeps again (a late writer may have recreated a name)
-    // and only then retires the tombstone.
+    // A late writer can recreate a name after removal.
     std::fs::create_dir_all(files.join("opened/late")).unwrap();
     let mut restored = app_in(directory.path());
     let task = restored.update(Message::Loaded(Ok(Some(snapshot))));
@@ -85,11 +82,9 @@ async fn erasure_waits_for_the_committed_removal_and_live_setup_or_file_work() {
     let account = app.store.accounts[0].id;
     let [services, files] = seed(directory.path(), account);
 
-    // A stale account setup and an attachment write are still settling.
     let setup = app.jobs.begin(crate::app::jobs::Kind::AccountSetup);
     let file = app.jobs.begin(crate::app::jobs::Kind::File);
 
-    // Before the removal snapshot commits, nothing is erased.
     let task = app.update(Message::RemoveAccount(account));
     assert!(services.exists() && files.exists());
     assert_eq!(app.account_purges, [account]);
@@ -120,7 +115,6 @@ async fn erasure_sweep_never_deletes_a_saved_account_or_follows_links() {
     let live = app.store.accounts[0].id;
     let removed = uuid::Uuid::new_v4();
     let [live_services, live_files] = seed(directory.path(), live);
-    // The removed account's storage name is a link to data outside it.
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("precious"), b"keep").unwrap();
     let [removed_services, removed_files] =

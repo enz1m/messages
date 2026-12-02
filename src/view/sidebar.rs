@@ -86,8 +86,7 @@ pub(super) fn conversation_list(
             muted: room.muted,
             avatar: avatar_tokens(app, &room.title),
             photo: app.avatar_image(&room.key),
-            // The selected row's fill is the sidebar tint (as in every app's
-            // sidebar); its inks are checked against that fill.
+            // Check text contrast against the selected row's sidebar tint.
             ink: if app.selected.as_ref() == Some(&room.key) {
                 enzui_iced_theme::Palette::with_contrast_on(
                     selected_fill(app),

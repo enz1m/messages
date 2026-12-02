@@ -225,8 +225,6 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         .stacked_navigation(app.settings_drilled_in, Message::SettingsOverview)
         .on_select(Message::SettingsPage)
         .on_done(Message::CloseDialog);
-    // Reset-all sits in the footer whenever the shortcuts page is shown: as a
-    // tab, or opened from the narrow window's page list.
     let shortcuts_shown = app.settings_page == "shortcuts"
         && (app.settings_drilled_in
             || settings.resolved_nav()
@@ -238,8 +236,6 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             )
         })
     }));
-    // A centred dialog, or a sheet from the bottom edge in a small window
-    // (hosted at the matching placement in `view::mod`).
     settings.into_presented_surface(Some(Box::new(|| Message::CloseDialog)))
 }
 

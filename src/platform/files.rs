@@ -384,8 +384,7 @@ mod tests {
             .sum()
     }
 
-    /// agent_c/enz-messages#3: opened copies share one budget across every
-    /// account; outgoing custody and links out of the cache are never touched.
+    // The shared cache budget must exclude outgoing files and symlink targets.
     #[tokio::test]
     async fn opened_copies_enforce_private_global_age_and_byte_budgets() {
         {
@@ -404,7 +403,7 @@ mod tests {
                 .join("outgoing/batch/item");
             std::fs::create_dir_all(&staged).unwrap();
             std::fs::write(staged.join("photo.jpg"), b"custody").unwrap();
-            // An old file staged a long time ago stays: custody is not a cache.
+            // Files in custody are exempt from cache eviction.
             std::fs::File::options()
                 .write(true)
                 .open(staged.join("photo.jpg"))
@@ -425,7 +424,6 @@ mod tests {
 
             assert!(opened.exists(), "the copy just opened is kept");
             assert!(!oldest.exists(), "the globally oldest copy is evicted");
-            // 128 real copies plus the link, which is never counted or followed.
             assert_eq!(opened_count(&files_root), OPENED_CACHE_FILES + 1);
             assert_eq!(std::fs::read(staged.join("photo.jpg")).unwrap(), b"custody");
             assert!(outside.path().join("exported.pdf").exists());

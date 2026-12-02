@@ -330,7 +330,6 @@ pub enum Message {
     SetTheme(Option<bool>),
     ThemeSaved(Result<(), String>),
     DismissNotice,
-    // The transient notice's toast: hover, close and expiry.
     NoticeToast(enzui_iced_widgets::toast_host::ToastEvent),
     Loaded(Result<Option<crate::persistence::Snapshot>, String>),
     WorkspaceLoaded(
@@ -410,8 +409,6 @@ pub struct App {
     pub overflow_open: bool,
     pub sidebar_overflow_open: bool,
     pub notice: Option<notice::Notice>,
-    // Transient (Info) notices show as a toast that expires; the toast
-    // presenting `notice`, if any, and the expiry timer it arms.
     pub notice_toasts: enzui_iced_widgets::toast_host::ToastHost,
     pub notice_toast: Option<(enzui_iced_widgets::toast_host::ToastId, notice::Notice)>,
     pub notice_expiry: enzui_iced_widgets::toast_host::ToastExpirySchedule,

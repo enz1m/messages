@@ -111,7 +111,6 @@ pub fn root(app: &App) -> Element<'_, Message> {
         |dialog| dialogs::dialog(app, dialog),
         Message::Modal,
         |dialog, host| match dialog {
-            // Settings is a sheet from the bottom edge in a small window.
             Dialog::Settings => host.placement(
                 match enzui_iced_widgets::settings_dialog::enz_settings_presentation_for(
                     app.window_size,
@@ -388,8 +387,6 @@ pub(crate) fn show_sidebar_sample_banner(app: &App, compact: bool) -> bool {
     compact && app.demo && !app.store.conversations.is_empty()
 }
 
-// The bottom-right corner: a warning stays as a notice until it is closed;
-// transient progress is a toast that expires.
 fn corner(app: &App) -> Option<Element<'_, Message>> {
     let notice = notice(app);
     let toasts =

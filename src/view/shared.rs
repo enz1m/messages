@@ -15,11 +15,9 @@ pub(super) struct SharedItem {
     pub label: String,
     pub detail: String,
     pub icon: &'static str,
-    // A shared file's name and type, drawn with the icon theme's artwork.
     pub file: Option<(String, String)>,
 }
 
-// Theme artwork beside an attachment's name.
 const FILE_ART: f32 = 24.0;
 
 // A file's icon from the desktop icon theme, or `None` when the theme has none
@@ -146,8 +144,6 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
     ]
     .into_iter()
     .map(|(section, key, label)| {
-        // A count only when there is something to count: "Media 0" on every
-        // tab of an empty conversation was noise.
         let count = items(room, section).len();
         SwitcherPage::new(
             key,

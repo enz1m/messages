@@ -774,7 +774,6 @@ impl App {
             Message::DismissNotice => self.notice = None,
             Message::NoticeToast(event) => {
                 for id in self.notice_toasts.update(event) {
-                    // An expired or closed toast dismisses the notice it presented.
                     if self
                         .notice_toast
                         .as_ref()

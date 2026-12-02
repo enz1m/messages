@@ -1,21 +1,5 @@
-//! Erasing a removed account's helper storage and attachment files.
-//!
-//! Removing an account commits a durable tombstone (`Snapshot::account_purges`)
-//! in the same snapshot that drops the account. Erasure then waits for a
-//! stop/settlement barrier before it touches `services/<account>` (SDK
-//! databases, Signal configuration and keys) or `files/<account>` (staged and
-//! opened attachments):
-//!
-//! * the snapshot that no longer names the account is committed, so no
-//!   outbox entry can still claim custody of a staged file;
-//! * the account's helper process has been stopped and reaped;
-//! * no account setup, attachment staging, file or preview work is live, so
-//!   a stale setup or late file write cannot race the erasure.
-//!
-//! The tombstone survives an in-session erasure and is cleared only by the
-//! sweep at the next start, which runs before any helper or file work for the
-//! session exists. A missing settings row is therefore never taken as proof
-//! that an account's files are gone.
+//! A durable account tombstone gates erasure until helper and attachment work settles.
+//! Startup sweeps the account again before clearing the tombstone.
 
 use iced::Task;
 use messages_core::AccountId;

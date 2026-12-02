@@ -259,10 +259,7 @@ impl App {
         if !measurement.height.is_finite() || measurement.height <= 0.0 {
             return Task::none();
         }
-        // The row measurer reports a height once and does not repeat it while
-        // the height stays the same, so a report rendered under an earlier
-        // layout generation must still land: it is placed by the row's key,
-        // not by its index, which a regenerated layout may have moved.
+        // Unchanged heights are reported once, so apply older measurements by stable row key.
         let index = if p.layout.generation == generation
             && p.layout.keys.get(measurement.index).map(String::as_str) == Some(row)
         {
