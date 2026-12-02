@@ -21,4 +21,4 @@ pub use outbox::{
     MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, OutboxItem, OutboxState, OutgoingAttachment, SendError,
     SendRequest,
 };
-pub use store::{MessageStore, StoreError};
+pub use store::{MessageStore, StoreError, contains_lowercased_into};

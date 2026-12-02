@@ -809,6 +809,7 @@ impl App {
                         self.preferences = snapshot.preferences;
                         self.restore_shortcuts();
                         self.store = snapshot.store;
+                        self.store_epoch = self.store_epoch.saturating_add(1);
                         self.notification_since.clear();
                         self.notification_seen = self
                             .store

@@ -15,8 +15,8 @@ pub(super) fn conversation_list(
         return Space::new().width(width).height(Length::Fill).into();
     }
     let compact = app.window_size.width < 760.0;
-    let visible = app.visible_rooms();
-    let rooms = ordered_rooms(visible);
+    let projected = app.sidebar_rooms();
+    let searching = !app.search.trim().is_empty();
     let heading = enzui_iced_widgets::search_field::enz_search_field(&app.search, Message::Search)
         .placeholder(text("messages-search"))
         .id(iced::advanced::widget::Id::new("messages-search"))
@@ -25,89 +25,85 @@ pub(super) fn conversation_list(
         .size(enzui_iced_widgets::text_field::TextFieldSize::Sm)
         .radius(999.0)
         .chrome(enzui_iced_widgets::search_field::SearchFieldChrome::Ghost);
-    let items: Vec<EnzTreeItem> = rooms
+    let items: Vec<EnzTreeItem> = projected
         .iter()
-        .map(|room| {
-            let level = u8::from(room.parent_room.as_ref().is_some_and(|parent| {
-                rooms
-                    .iter()
-                    .any(|other| other.key.account == room.key.account && other.key.room == *parent)
-            }));
-            let children = rooms.iter().any(|other| {
-                other.key.account == room.key.account
-                    && other.parent_room.as_ref() == Some(&room.key.room)
-            });
-            let item = if children {
-                EnzTreeItem::branch(&room.title, level, !app.collapsed_rooms.contains(&room.key))
+        .map(|entry| {
+            let room = &app.store.conversations[entry.conv_idx];
+            let item = if entry.has_children {
+                EnzTreeItem::branch(
+                    &room.title,
+                    entry.level,
+                    !app.collapsed_rooms.contains(&room.key),
+                )
             } else {
-                EnzTreeItem::leaf(&room.title, level)
+                EnzTreeItem::leaf(&room.title, entry.level)
             };
             item.key(format!("{}:{}", room.key.account, room.key.room))
         })
         .collect();
-    let selected = rooms
+    let selected = projected.iter().position(|entry| {
+        app.selected.as_ref() == Some(&app.store.conversations[entry.conv_idx].key)
+    });
+    let select_keys: Vec<_> = projected
         .iter()
-        .position(|room| app.selected.as_ref() == Some(&room.key));
-    let select_keys: Vec<_> = rooms.iter().map(|room| room.key.clone()).collect();
+        .map(|entry| app.store.conversations[entry.conv_idx].key.clone())
+        .collect();
     let context_keys = select_keys.clone();
     let toggle_keys = select_keys.clone();
-    let rows: Vec<_> = rooms
+    let rows: Vec<_> = projected
         .iter()
-        .map(|room| ConversationRow {
-            key: room.key.clone(),
-            session: app.session(room.key.account),
-            title: room.title.clone(),
-            preview: if !app.search.trim().is_empty() {
-                room.readable_messages()
-                    .rev()
-                    .find(|message| {
-                        !message.deleted
-                            && message
-                                .body
-                                .to_lowercase()
-                                .contains(&app.search.trim().to_lowercase())
+        .map(|entry| {
+            let room = &app.store.conversations[entry.conv_idx];
+            ConversationRow {
+                key: room.key.clone(),
+                session: app.session(room.key.account),
+                title: room.title.clone(),
+                preview: if searching {
+                    entry
+                        .search_preview_msg_idx
+                        .and_then(|idx| room.messages.get(idx))
+                        .map(|message| message.body.clone())
+                        .unwrap_or_else(|| room.preview().to_owned())
+                } else if room.draft.is_empty() {
+                    room.preview().to_owned()
+                } else {
+                    format!("Draft: {}", room.draft)
+                },
+                time: room
+                    .updated_at()
+                    .map(|time| {
+                        time.with_timezone(&chrono::Local)
+                            .format("%H:%M")
+                            .to_string()
                     })
-                    .map(|message| message.body.clone())
-                    .unwrap_or_else(|| room.preview().to_owned())
-            } else if room.draft.is_empty() {
-                room.preview().to_owned()
-            } else {
-                format!("Draft: {}", room.draft)
-            },
-            time: room
-                .updated_at()
-                .map(|time| {
-                    time.with_timezone(&chrono::Local)
-                        .format("%H:%M")
-                        .to_string()
-                })
-                .unwrap_or_default(),
-            unread: room.unread,
-            muted: room.muted,
-            avatar: avatar_tokens(app, &room.title),
-            photo: app.avatar_image(&room.key),
-            // Check text contrast against the selected row's sidebar tint.
-            ink: if app.selected.as_ref() == Some(&room.key) {
-                enzui_iced_theme::Palette::with_contrast_on(
-                    selected_fill(app),
-                    app.themes.theme().palette.text,
-                    4.5,
-                )
-            } else {
-                app.themes.theme().palette.text
-            },
-            muted_ink: if app.selected.as_ref() == Some(&room.key) {
-                app.themes.theme().palette.text_muted_on(selected_fill(app))
-            } else {
-                app.themes.theme().palette.text_muted
-            },
-            icon: if room.parent_room.is_some() {
-                Some("messages-square")
-            } else if room.kind == messages_core::RoomKind::Channel {
-                Some("hash")
-            } else {
-                None
-            },
+                    .unwrap_or_default(),
+                unread: room.unread,
+                muted: room.muted,
+                avatar: avatar_tokens(app, &room.title),
+                photo: app.avatar_image(&room.key),
+                // Check text contrast against the selected row's sidebar tint.
+                ink: if app.selected.as_ref() == Some(&room.key) {
+                    enzui_iced_theme::Palette::with_contrast_on(
+                        selected_fill(app),
+                        app.themes.theme().palette.text,
+                        4.5,
+                    )
+                } else {
+                    app.themes.theme().palette.text
+                },
+                muted_ink: if app.selected.as_ref() == Some(&room.key) {
+                    app.themes.theme().palette.text_muted_on(selected_fill(app))
+                } else {
+                    app.themes.theme().palette.text_muted
+                },
+                icon: if room.parent_room.is_some() {
+                    Some("messages-square")
+                } else if room.kind == messages_core::RoomKind::Channel {
+                    Some("hash")
+                } else {
+                    None
+                },
+            }
         })
         .collect();
     let row_theme = app.themes.theme().clone();
@@ -421,25 +417,6 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
     .padding([10, 4])
     .width(Length::Fill)
     .into()
-}
-
-fn ordered_rooms(visible: Vec<&messages_core::Conversation>) -> Vec<&messages_core::Conversation> {
-    let mut result = Vec::with_capacity(visible.len());
-    for room in &visible {
-        if room.parent_room.as_ref().is_some_and(|parent| {
-            visible
-                .iter()
-                .any(|other| other.key.account == room.key.account && other.key.room == *parent)
-        }) {
-            continue;
-        }
-        result.push(*room);
-        result.extend(visible.iter().copied().filter(|child| {
-            child.key.account == room.key.account
-                && child.parent_room.as_ref() == Some(&room.key.room)
-        }));
-    }
-    result
 }
 
 /// The sidebar's selected-row fill composited over the sidebar surface.

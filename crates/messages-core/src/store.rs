@@ -338,6 +338,7 @@ impl MessageStore {
         archived: bool,
     ) -> Vec<&Conversation> {
         let query = query.trim().to_lowercase();
+        let mut scratch = String::new();
         let mut rooms: Vec<_> = self
             .conversations
             .iter()
@@ -350,11 +351,11 @@ impl MessageStore {
                             .any(|a| a.id == room.key.account && a.protocol.as_str() == id)
                     })
                     && (query.is_empty()
-                        || room.title.to_lowercase().contains(&query)
+                        || contains_lowercased_into(&room.title, &query, &mut scratch)
                         || room.messages.iter().any(|message| {
                             !message.deleted
                                 && message.is_readable()
-                                && message.body.to_lowercase().contains(&query)
+                                && contains_lowercased_into(&message.body, &query, &mut scratch)
                         }))
             })
             .collect();
@@ -365,4 +366,24 @@ impl MessageStore {
         });
         rooms
     }
+}
+
+/// Whether `haystack` contains `query_lower` (which must already be lowercased),
+/// matching `haystack.to_lowercase().contains(query_lower)` while reusing `scratch`
+/// on ASCII text to avoid per-message heap allocations.
+#[must_use]
+pub fn contains_lowercased_into(haystack: &str, query_lower: &str, scratch: &mut String) -> bool {
+    if query_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() {
+        if !query_lower.is_ascii() || query_lower.len() > haystack.len() {
+            return false;
+        }
+        scratch.clear();
+        scratch.push_str(haystack);
+        scratch.make_ascii_lowercase();
+        return scratch.contains(query_lower);
+    }
+    haystack.to_lowercase().contains(query_lower)
 }
