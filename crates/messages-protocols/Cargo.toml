@@ -21,7 +21,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 url = "2"
 futures-util = "0.3"
 # SMS through the phone's own services (org.enzim.Phone)
-enzim-phone = { path = "../../../../services/enzim-phone" }
+enzim-phone = { git = "https://github.com/enz1m/enzimos-mobile-shell.git", rev = "627b20adaed64a4b5468ca1f44852378d83576c4" }
 zbus = { version = "5.18", default-features = false, features = ["tokio"] }
 
 [lints.rust]
