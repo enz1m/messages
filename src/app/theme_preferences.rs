@@ -57,7 +57,9 @@ impl App {
             async move {
                 tokio::task::spawn_blocking(move || save_mode(&path, change))
                     .await
-                    .map_err(|_| crate::platform::localization::text("messages-notice-theme-save-failed"))?
+                    .map_err(|_| {
+                        crate::platform::localization::text("messages-notice-theme-save-failed")
+                    })?
             },
             Message::ThemeSaved,
         )

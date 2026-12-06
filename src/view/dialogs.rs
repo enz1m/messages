@@ -21,17 +21,19 @@ pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> 
         Dialog::DeleteConversation(key) => return delete_conversation(app, key),
         Dialog::DeleteMessage(key, id) => return delete_message(app, key, id),
         Dialog::AccountLogin(id) => (
-            text(if app.login.as_ref().is_some_and(|login| {
-                login.account == *id
-                    && matches!(
-                        login.state,
-                        messages_protocols::login::LoginState::MatrixRecovery
-                    )
-            }) {
-                "messages-restore-encryption-keys"
-            } else {
-                "messages-connect-your-account"
-            }),
+            text(
+                if app.login.as_ref().is_some_and(|login| {
+                    login.account == *id
+                        && matches!(
+                            login.state,
+                            messages_protocols::login::LoginState::MatrixRecovery
+                        )
+                }) {
+                    "messages-restore-encryption-keys"
+                } else {
+                    "messages-connect-your-account"
+                },
+            ),
             super::account_login::view(app, *id),
         ),
         Dialog::AccountSettings(id) => (

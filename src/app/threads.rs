@@ -16,7 +16,9 @@ impl App {
             return Task::none();
         }
         let Some(adapter) = self.adapters.get(&parent.account).cloned() else {
-            self.notice = Some(crate::platform::localization::text("messages-notice-reconnect-account").into());
+            self.notice = Some(
+                crate::platform::localization::text("messages-notice-reconnect-account").into(),
+            );
             return Task::none();
         };
         let name = self.thread_name.trim().to_owned();
@@ -68,7 +70,9 @@ impl App {
                 self.save()
             }
             Ok(_) if active => {
-                self.notice = Some(crate::platform::localization::text("messages-notice-thread-other-room").into());
+                self.notice = Some(
+                    crate::platform::localization::text("messages-notice-thread-other-room").into(),
+                );
                 Task::none()
             }
             Err(error) if active => {

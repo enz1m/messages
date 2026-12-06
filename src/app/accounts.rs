@@ -98,7 +98,8 @@ impl App {
     pub(super) fn connect_account(&mut self) -> Task<Message> {
         if self.loading || self.persistence_blocked || self.saving || self.pending_service.is_some()
         {
-            self.notice = Some(crate::platform::localization::text("messages-notice-wait-storage").into());
+            self.notice =
+                Some(crate::platform::localization::text("messages-notice-wait-storage").into());
             return Task::none();
         }
         let form = &self.account_form;

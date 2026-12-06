@@ -42,14 +42,19 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             .iter()
             .find(|d| &d.id == selected)
             .map(|d| d.name.clone());
-        body = body.push(enz_combo_box(text(label_key), names, current, move |name| {
-            let id = list
-                .iter()
-                .find(|d| d.name == name)
-                .map(|d| d.id.clone())
-                .unwrap_or_default();
-            Message::Devices(Event::Select(kind, id))
-        }));
+        body = body.push(enz_combo_box(
+            text(label_key),
+            names,
+            current,
+            move |name| {
+                let id = list
+                    .iter()
+                    .find(|d| d.name == name)
+                    .map(|d| d.id.clone())
+                    .unwrap_or_default();
+                Message::Devices(Event::Select(kind, id))
+            },
+        ));
     }
     body = body.push(
         enz_preferences_row(text("messages-camera-preview"))
@@ -91,12 +96,15 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
                     && !state.list.microphones.is_empty()
                     && state.list.capture_available
             ),
-            enz_button(text("messages-play-recording"), Message::Devices(Event::Play))
-                .id(WidgetId::new("messages-devices-play"))
-                .icon("play")
-                .kind(ButtonKind::Secondary)
-                .size(ButtonSize::Sm)
-                .enabled(!state.busy && state.recording_bytes.is_some()),
+            enz_button(
+                text("messages-play-recording"),
+                Message::Devices(Event::Play)
+            )
+            .id(WidgetId::new("messages-devices-play"))
+            .icon("play")
+            .kind(ButtonKind::Secondary)
+            .size(ButtonSize::Sm)
+            .enabled(!state.busy && state.recording_bytes.is_some()),
         ]
         .spacing(8)
         .wrap(),
@@ -107,10 +115,10 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             text("messages-refresh-devices"),
             Message::Devices(Event::Refresh),
         )
-            .id(WidgetId::new("messages-devices-refresh"))
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .enabled(!state.busy && !state.camera_on),
+        .id(WidgetId::new("messages-devices-refresh"))
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
+        .enabled(!state.busy && !state.camera_on),
     )
     .into()
 }

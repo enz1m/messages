@@ -12,14 +12,18 @@ impl App {
             return Task::none();
         }
         if self.loading || self.persistence_blocked {
-            self.notice = Some(crate::platform::localization::text("messages-notice-storage-not-ready").into());
+            self.notice = Some(
+                crate::platform::localization::text("messages-notice-storage-not-ready").into(),
+            );
             return Task::none();
         }
         let Some(key) = self.selected.clone() else {
             return Task::none();
         };
         if self.file_busy.contains(&key) {
-            self.notice = Some(crate::platform::localization::text("messages-notice-wait-attachments").into());
+            self.notice = Some(
+                crate::platform::localization::text("messages-notice-wait-attachments").into(),
+            );
             return Task::none();
         }
         let body = self.editor.text();
@@ -151,7 +155,8 @@ impl App {
             return close;
         }
         let Some(adapter) = self.adapters.get(&key.account).cloned() else {
-            self.notice = Some(crate::platform::localization::text("messages-notice-reconnect-first").into());
+            self.notice =
+                Some(crate::platform::localization::text("messages-notice-reconnect-first").into());
             return close;
         };
         let target = key.clone();

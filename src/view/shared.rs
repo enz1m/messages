@@ -75,7 +75,7 @@ pub(super) fn items(room: &Conversation, section: SharedSection) -> Vec<SharedIt
                     detail: format!(
                         "{} · {}",
                         message.sender_name,
-                        l10n::format_file_size(file.bytes)
+                        l10n::format_shared_file_size(file.bytes)
                     ),
                     icon: if file.mime.starts_with("image/") {
                         "image"

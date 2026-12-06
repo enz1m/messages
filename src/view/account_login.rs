@@ -49,17 +49,16 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
                 .push(hint(text("messages-matrix-recovery-no-key")));
         }
         LoginState::Qr { .. } => {
-            content = content.push(hint(text(
-                if app
-                    .connections
-                    .iter()
-                    .any(|config| config.account == account && config.protocol.as_str() == "signal")
-                {
-                    "messages-signal-qr-hint"
-                } else {
-                    "messages-whatsapp-qr-hint"
-                },
-            )));
+            content =
+                content.push(hint(text(
+                    if app.connections.iter().any(|config| {
+                        config.account == account && config.protocol.as_str() == "signal"
+                    }) {
+                        "messages-signal-qr-hint"
+                    } else {
+                        "messages-whatsapp-qr-hint"
+                    },
+                )));
             if login
                 .qr_expires
                 .is_some_and(|expiry| expiry > std::time::Instant::now())
@@ -99,9 +98,7 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
             password: false, ..
         } => {}
         LoginState::Unsupported { reason } => content = content.push(hint(reason)),
-        LoginState::Connecting => {
-            content = content.push(hint(text("messages-waiting-connection")))
-        }
+        LoginState::Connecting => content = content.push(hint(text("messages-waiting-connection"))),
         LoginState::Ready => content = content.push(hint(text("messages-connected-loading"))),
         LoginState::Phone
         | LoginState::Code

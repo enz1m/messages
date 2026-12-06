@@ -20,7 +20,8 @@ impl App {
             return Task::none();
         }
         let Some(adapter) = self.adapters.get(&id).cloned() else {
-            self.notice = Some(crate::platform::localization::text("messages-notice-connect-first").into());
+            self.notice =
+                Some(crate::platform::localization::text("messages-notice-connect-first").into());
             return Task::none();
         };
         let recipient = self.new_recipient.trim().to_owned();
@@ -79,7 +80,9 @@ impl App {
                 Task::batch([self.save(), self.focus_composer_after_dialog()])
             }
             Ok(_) if active => {
-                self.notice = Some(crate::platform::localization::text("messages-notice-different-account").into());
+                self.notice = Some(
+                    crate::platform::localization::text("messages-notice-different-account").into(),
+                );
                 Task::none()
             }
             Err(error) if active => {

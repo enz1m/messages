@@ -101,6 +101,21 @@ pub fn format_file_size(bytes: u64) -> String {
     text_with(key, &args)
 }
 
+/// Decimal units for shared-file listings, rounding kilobytes up as before localization.
+pub fn format_shared_file_size(bytes: u64) -> String {
+    let (key, raw) = if bytes >= 1_000_000 {
+        (
+            "messages-size-mb",
+            format!("{:.1}", bytes as f64 / 1_000_000.0),
+        )
+    } else {
+        ("messages-size-kb", bytes.div_ceil(1000).to_string())
+    };
+    let mut args = Arguments::new();
+    args.set("size", format_decimal_str(&raw));
+    text_with(key, &args)
+}
+
 pub fn format_time(timestamp: DateTime<Utc>) -> String {
     let local = timestamp.with_timezone(&Local);
     format_wall_time(local.hour(), local.minute())
@@ -280,7 +295,14 @@ mod tests {
             assert!(selected_count_label(1).contains("ausgewählt"));
             assert!(selected_count_label(3).contains("ausgewählt"));
 
-            let time = format_wall_time(14, 5);
+            assert_eq!(strip(format_shared_file_size(999)), "1 KB");
+            assert_eq!(strip(format_shared_file_size(1_572_864)), "1,6 MB");
+
+            // Pin the desktop clock preference so the host's 12-hour setting can't leak in.
+            let settings = enzui_iced_core::desktop_settings::DesktopSettings::default();
+            let time = enzui_iced_core::desktop_settings::with_settings(settings, || {
+                format_wall_time(14, 5)
+            });
             assert_eq!(time, "14:05");
         });
     }
@@ -293,10 +315,7 @@ mod tests {
             assert_eq!(text("messages-write-message"), "اكتب رسالة…");
             let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
             assert_eq!(format_date_heading(today, today), "اليوم");
-            assert_eq!(
-                format_date_heading(today.pred_opt().unwrap(), today),
-                "أمس"
-            );
+            assert_eq!(format_date_heading(today.pred_opt().unwrap(), today), "أمس");
             let earlier = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
             let heading = format_date_heading(earlier, today);
             assert!(

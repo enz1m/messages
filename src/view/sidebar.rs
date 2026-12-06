@@ -71,10 +71,7 @@ pub(super) fn conversation_list(
                     args.set("text", room.draft.as_str());
                     l10n::text_with("messages-draft-preview", &args)
                 },
-                time: room
-                    .updated_at()
-                    .map(l10n::format_time)
-                    .unwrap_or_default(),
+                time: room.updated_at().map(l10n::format_time).unwrap_or_default(),
                 unread: room.unread,
                 muted: room.muted,
                 avatar: avatar_tokens(app, &room.title),

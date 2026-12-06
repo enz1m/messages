@@ -21,9 +21,9 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
                 text("messages-connect-account"),
                 Message::Open(Dialog::ConnectAccount),
             )
-                .id(WidgetId::new("messages-new-connect"))
-                .kind(ButtonKind::Primary)
-                .icon("plus"),
+            .id(WidgetId::new("messages-new-connect"))
+            .kind(ButtonKind::Primary)
+            .icon("plus"),
         ]
         .spacing(16)
         .into();

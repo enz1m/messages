@@ -566,11 +566,14 @@ impl App {
             Message::ClipboardWritten(result) => {
                 if let Err(error) = result {
                     let mut args = enzui_iced_core::localization::Arguments::new();
-                args.set("error", error.as_str());
-                self.notice = Some(
-                    crate::platform::localization::text_with("messages-notice-copy-failed", &args)
+                    args.set("error", error.as_str());
+                    self.notice = Some(
+                        crate::platform::localization::text_with(
+                            "messages-notice-copy-failed",
+                            &args,
+                        )
                         .into(),
-                );
+                    );
                 }
             }
             Message::InsertEmoji(emoji) => {

@@ -236,11 +236,7 @@ pub(super) fn bubble<'a>(
     for reaction in &message.reactions {
         reactions = reactions.push(
             enz_button(
-                format!(
-                    "{} {}",
-                    reaction.emoji,
-                    l10n::format_number(reaction.count)
-                ),
+                format!("{} {}", reaction.emoji, l10n::format_number(reaction.count)),
                 Message::Action(
                     room.key.clone(),
                     MessageAction::React {
@@ -649,10 +645,11 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
     names.dedup();
     let mut dock = column![].width(Length::Fill);
     if !names.is_empty() {
-        let status = enzui_iced_widgets::progress_text::enz_progress_text(l10n::typing_label(&names))
-        .size(TextSize::Headline)
-        .backdrop(app.themes.theme().palette.surface_elevated)
-        .into_element();
+        let status =
+            enzui_iced_widgets::progress_text::enz_progress_text(l10n::typing_label(&names))
+                .size(TextSize::Headline)
+                .backdrop(app.themes.theme().palette.surface_elevated)
+                .into_element();
         let status = enzui_iced_widgets::surface::enz_surface(status)
             .fill(app.themes.theme().palette.surface_elevated)
             .border_width(0.0)
