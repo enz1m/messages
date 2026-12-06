@@ -46,7 +46,9 @@ impl App {
             return Task::none();
         };
         let Some(path) = self.theme_writer.path.clone() else {
-            self.notice = Some("The application theme location is unavailable.".into());
+            self.notice = Some(
+                crate::platform::localization::text("messages-notice-theme-unavailable").into(),
+            );
             return Task::none();
         };
         self.theme_writer.active = true;
@@ -55,7 +57,7 @@ impl App {
             async move {
                 tokio::task::spawn_blocking(move || save_mode(&path, change))
                     .await
-                    .map_err(|_| "The application theme could not be saved.".to_owned())?
+                    .map_err(|_| crate::platform::localization::text("messages-notice-theme-save-failed"))?
             },
             Message::ThemeSaved,
         )

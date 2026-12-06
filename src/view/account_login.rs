@@ -7,37 +7,59 @@ use super::*;
 
 pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
     let Some(login) = app.login.as_ref().filter(|login| login.account == account) else {
-        return hint("Loading sign-in…");
+        return hint(text("messages-loading-signin"));
     };
     let platform = app
         .store
         .accounts
         .iter()
         .find(|entry| entry.id == account)
-        .map(|entry| entry.label.as_str())
-        .unwrap_or("Account");
+        .map(|entry| entry.label.clone())
+        .unwrap_or_else(|| text("messages-account"));
     let mut submit = None;
     let mut content = column![enz_text(platform).size(TextSize::Headline)].spacing(16);
     match &login.state {
         LoginState::MatrixRecovery => {
             content = content
-                .push(hint("Restore encrypted message history using the recovery key or passphrase from Element's Security & Privacy settings. Your account password is different. Existing encryption keys and backups will not be reset."))
-                .push(enz_text_field("Recovery key or passphrase", "Enter your recovery key or passphrase", &login.value, |value| Message::LoginValue(value.into())).secure(true).enabled(!login.busy).on_submit(Message::LoginSubmit))
-                .push(enz_button(if login.busy { "Restoring keys…" } else { "Restore encryption keys" }, Message::LoginSubmit).id(WidgetId::new("messages-matrix-recover-submit")).kind(ButtonKind::Primary).enabled(!login.busy && !login.value.trim().is_empty()))
-                .push(hint("If no recovery key is available, keep your existing Element session signed in. Verification from another device is not yet available in Messages."));
+                .push(hint(text("messages-matrix-recovery-intro")))
+                .push(
+                    enz_text_field(
+                        text("messages-recovery-key-label"),
+                        text("messages-recovery-key-placeholder"),
+                        &login.value,
+                        |value| Message::LoginValue(value.into()),
+                    )
+                    .secure(true)
+                    .enabled(!login.busy)
+                    .on_submit(Message::LoginSubmit),
+                )
+                .push(
+                    enz_button(
+                        text(if login.busy {
+                            "messages-restoring-keys"
+                        } else {
+                            "messages-restore-encryption-keys"
+                        }),
+                        Message::LoginSubmit,
+                    )
+                    .id(WidgetId::new("messages-matrix-recover-submit"))
+                    .kind(ButtonKind::Primary)
+                    .enabled(!login.busy && !login.value.trim().is_empty()),
+                )
+                .push(hint(text("messages-matrix-recovery-no-key")));
         }
         LoginState::Qr { .. } => {
-            content = content.push(hint(
+            content = content.push(hint(text(
                 if app
                     .connections
                     .iter()
                     .any(|config| config.account == account && config.protocol.as_str() == "signal")
                 {
-                    "On your phone, open Signal → Settings → Linked devices, then scan this code."
+                    "messages-signal-qr-hint"
                 } else {
-                    "On your phone, open WhatsApp → Linked devices → Link a device."
+                    "messages-whatsapp-qr-hint"
                 },
-            ));
+            )));
             if login
                 .qr_expires
                 .is_some_and(|expiry| expiry > std::time::Instant::now())
@@ -49,34 +71,38 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
                             .align_x(iced::alignment::Horizontal::Center),
                     );
                 } else {
-                    content = content.push(hint("This pairing code could not be displayed."));
+                    content = content.push(hint(text("messages-qr-display-failed")));
                 }
             } else {
-                content = content.push(hint(
-                    "This code has expired. A fresh code is being requested.",
-                ));
+                content = content.push(hint(text("messages-qr-expired")));
             }
         }
         LoginState::Browser { .. } => {
             content = content
-                .push(hint("Finish signing in in your browser, then return here. Your password stays with your homeserver."))
-                .push(row![
-                    enz_button("Open browser", Message::BrowserOpen)
-                        .id(WidgetId::new("messages-browser-open"))
-                        .kind(ButtonKind::Primary),
-                    enz_button("Cancel browser sign-in", Message::BrowserCancel)
+                .push(hint(text("messages-browser-signin-hint")))
+                .push(
+                    row![
+                        enz_button(text("messages-open-browser"), Message::BrowserOpen)
+                            .id(WidgetId::new("messages-browser-open"))
+                            .kind(ButtonKind::Primary),
+                        enz_button(
+                            text("messages-cancel-browser-signin"),
+                            Message::BrowserCancel
+                        )
                         .id(WidgetId::new("messages-browser-cancel"))
                         .kind(ButtonKind::Quiet),
-                ].spacing(8));
+                    ]
+                    .spacing(8),
+                );
         }
         LoginState::Matrix {
             password: false, ..
         } => {}
         LoginState::Unsupported { reason } => content = content.push(hint(reason)),
         LoginState::Connecting => {
-            content = content.push(hint("Waiting for the native connection…"))
+            content = content.push(hint(text("messages-waiting-connection")))
         }
-        LoginState::Ready => content = content.push(hint("Connected. Loading conversations…")),
+        LoginState::Ready => content = content.push(hint(text("messages-connected-loading"))),
         LoginState::Phone
         | LoginState::Code
         | LoginState::Password
@@ -86,22 +112,26 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
                 .iter()
                 .any(|config| config.account == account && config.protocol.as_str() == "matrix");
             let (label, placeholder, secure) = match &login.state {
-                LoginState::Phone => ("Phone number", "+44…", false),
-                LoginState::Code => ("Login code", "Verification code", true),
+                LoginState::Phone => (text("messages-phone-number"), "+44…".to_owned(), false),
+                LoginState::Code => (
+                    text("messages-login-code"),
+                    text("messages-verification-code"),
+                    true,
+                ),
                 _ => (
-                    "Password",
-                    if matrix {
-                        "Matrix account password"
+                    text("messages-password"),
+                    text(if matrix {
+                        "messages-matrix-password-placeholder"
                     } else {
-                        "Account password"
-                    },
+                        "messages-account-password-placeholder"
+                    }),
                     true,
                 ),
             };
             if matrix {
                 content = content.push(
                     enz_text_field(
-                        "Matrix user ID",
+                        text("messages-matrix-user-id"),
                         "@you:server",
                         &login.user,
                         Message::LoginUser,
@@ -119,11 +149,11 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
             );
             submit = Some(
                 enz_button(
-                    if login.busy {
-                        "Signing in…"
+                    text(if login.busy {
+                        "messages-signing-in"
                     } else {
-                        "Continue"
-                    },
+                        "messages-continue"
+                    }),
                     Message::LoginSubmit,
                 )
                 .id(WidgetId::from(format!("messages-login-submit-{account}")))
@@ -139,7 +169,7 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
     {
         if *browser {
             content = content.push(
-                enz_button("Sign in with browser", Message::BrowserBegin)
+                enz_button(text("messages-signin-with-browser"), Message::BrowserBegin)
                     .id(WidgetId::new("messages-matrix-browser"))
                     .kind(ButtonKind::Primary)
                     .enabled(!login.busy && !login.loading),
@@ -154,11 +184,11 @@ pub(super) fn view(app: &App, account: AccountId) -> Element<'_, Message> {
     }
     let mut actions = row![
         enz_button(
-            if matches!(login.state, LoginState::MatrixRecovery) {
-                "Not now"
+            text(if matches!(login.state, LoginState::MatrixRecovery) {
+                "messages-not-now"
             } else {
-                "Refresh connection"
-            },
+                "messages-refresh-connection"
+            }),
             if matches!(login.state, LoginState::MatrixRecovery) {
                 Message::CloseDialog
             } else {

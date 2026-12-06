@@ -115,3 +115,51 @@ fn every_translation_has_every_message_with_its_placeables() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn every_source_lookup_key_exists_in_english_catalog() {
+    let english = std::fs::read_to_string(Path::new(LOCALES).join("en-US.ftl")).unwrap();
+    let known: BTreeSet<String> = messages(&english).into_iter().map(|(key, _)| key).collect();
+    let mut missing = Vec::new();
+    let src_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut stack = vec![src_root];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|name| name == "tests") {
+                    continue;
+                }
+                stack.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|ext| ext != "rs")
+                || path.file_name().is_some_and(|name| name == "tests.rs")
+            {
+                continue;
+            }
+            let content = std::fs::read_to_string(&path).unwrap();
+            for marker in ["text(\"messages-", "text_with(\"messages-"] {
+                let mut rest = content.as_str();
+                while let Some(pos) = rest.find(marker) {
+                    let key_start = pos + marker.len() - "messages-".len();
+                    let tail = &rest[key_start..];
+                    if let Some(end) = tail.find('"') {
+                        let key = &tail[..end];
+                        if !known.contains(key) {
+                            missing.push(format!("{}: missing {key}", path.display()));
+                        }
+                        rest = &tail[end + 1..];
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "source references unknown Fluent keys:\n{}",
+        missing.join("\n")
+    );
+}

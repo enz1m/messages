@@ -4,11 +4,11 @@ use messages_core::{AccountId, RoomKey};
 use super::{App, Message};
 
 pub(crate) const MUTE_DURATIONS: &[(&str, Option<i64>)] = &[
-    ("Mute for 15 minutes", Some(900)),
-    ("Mute for 1 hour", Some(3600)),
-    ("Mute for 8 hours", Some(28800)),
-    ("Mute for 24 hours", Some(86400)),
-    ("Mute until I turn them back on", None),
+    ("messages-mute-15m", Some(900)),
+    ("messages-mute-1h", Some(3600)),
+    ("messages-mute-8h", Some(28800)),
+    ("messages-mute-24h", Some(86400)),
+    ("messages-mute-forever", None),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

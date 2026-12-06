@@ -10,9 +10,9 @@ pub(super) fn host<'a>(app: &'a App, shell: Element<'a, Message>) -> Element<'a,
                 app.context_menu.target(),
                 Some(ContextTarget::Message(_, _))
             ) {
-                "Message actions"
+                text("messages-message-actions")
             } else {
-                "Conversation actions"
+                text("messages-conversation-actions")
             },
         )
         .header(move |_| {

@@ -63,19 +63,17 @@ pub(super) fn conversation_list(
                         .search_preview_msg_idx
                         .and_then(|idx| room.messages.get(idx))
                         .map(|message| message.body.clone())
-                        .unwrap_or_else(|| room.preview().to_owned())
+                        .unwrap_or_else(|| l10n::room_preview(room))
                 } else if room.draft.is_empty() {
-                    room.preview().to_owned()
+                    l10n::room_preview(room)
                 } else {
-                    format!("Draft: {}", room.draft)
+                    let mut args = enzui_iced_core::localization::Arguments::new();
+                    args.set("text", room.draft.as_str());
+                    l10n::text_with("messages-draft-preview", &args)
                 },
                 time: room
                     .updated_at()
-                    .map(|time| {
-                        time.with_timezone(&chrono::Local)
-                            .format("%H:%M")
-                            .to_string()
-                    })
+                    .map(l10n::format_time)
                     .unwrap_or_default(),
                 unread: room.unread,
                 muted: room.muted,
@@ -108,7 +106,7 @@ pub(super) fn conversation_list(
         .collect();
     let row_theme = app.themes.theme().clone();
     let list = enz_tree_view(items)
-        .aria_label("Conversations")
+        .aria_label(text("messages-conversations"))
         .id_prefix("messages-conversations")
         .scroll_id(WidgetId::new("messages-conversations-scroll"))
         .scroll_offset(app.sidebar_scroll_offset)
@@ -122,11 +120,11 @@ pub(super) fn conversation_list(
         .panel_radius(0.0)
         .row_radius(enzui_iced_theme::text_defaults::shape_radius(|s| s.row))
         .surface_background(iced::Color::TRANSPARENT)
-        .empty_text(if app.search.is_empty() {
-            "No conversations here yet"
+        .empty_text(text(if app.search.is_empty() {
+            "messages-no-conversations"
         } else {
-            "No messages match your search"
-        })
+            "messages-no-search-matches"
+        }))
         .row_on_context(move |index, point| {
             Message::Context(
                 crate::app::ContextTarget::Conversation(context_keys[index].clone()),
@@ -253,7 +251,7 @@ fn conversation_row(room: &ConversationRow) -> Element<'static, Message> {
             .lines(2)
             .width(Length::Fill),
         if room.unread > 0 {
-            enz_badge(&room.unread.to_string())
+            enz_badge(&l10n::format_number(room.unread))
                 .size(BadgeSize::Sm)
                 .tone(if room.muted {
                     BadgeTone::Default
@@ -311,8 +309,8 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
         enz_toolbar_icon("layers", Message::AccountFilter(None))
             .id(WidgetId::new("messages-filter-all-accounts"))
             .active(app.account_filter.is_none())
-            .aria_label("All accounts")
-            .tooltip("All accounts")
+            .aria_label(text("messages-all-accounts"))
+            .tooltip(text("messages-all-accounts"))
     ]
     .spacing(4)
     .align_y(iced::Alignment::Center);
@@ -348,14 +346,14 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
                 .skip(visible)
                 .any(|account| account.id == id)
         }))
-        .aria_label("More accounts")
-        .tooltip("More accounts")
+        .aria_label(text("messages-more-accounts"))
+        .tooltip(text("messages-more-accounts"))
         .relinquish_focus_while(open)
         .reclaim_focus_on_return((!open).then_some(token.clone()))
         .into_element();
         let menu = matches!(app.popup, Some(crate::app::Popup::Accounts)).then(|| {
             let mut menu = enz_menu()
-                .label("More accounts")
+                .label(text("messages-more-accounts"))
                 .id_prefix("messages-account-menu")
                 .roving_self(true)
                 .focus_return_to(token);
@@ -396,8 +394,8 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
                 )
                 .id(WidgetId::new("messages-filter-unread"))
                 .active(app.filter == Filter::Unread)
-                .aria_label("Unread conversations")
-                .tooltip("Unread"),
+                .aria_label(text("messages-unread-conversations"))
+                .tooltip(text("messages-unread")),
             )
             .push(
                 enz_toolbar_icon(
@@ -410,8 +408,8 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
                 )
                 .id(WidgetId::new("messages-filter-archived"))
                 .active(app.filter == Filter::Archived)
-                .aria_label("Archived conversations")
-                .tooltip("Archived"),
+                .aria_label(text("messages-archived-conversations"))
+                .tooltip(text("messages-archived")),
             ),
     )
     .padding([10, 4])

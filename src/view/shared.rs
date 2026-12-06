@@ -75,11 +75,7 @@ pub(super) fn items(room: &Conversation, section: SharedSection) -> Vec<SharedIt
                     detail: format!(
                         "{} · {}",
                         message.sender_name,
-                        if file.bytes >= 1_000_000 {
-                            format!("{:.1} MB", file.bytes as f64 / 1_000_000.0)
-                        } else {
-                            format!("{} KB", file.bytes.div_ceil(1000))
-                        }
+                        l10n::format_file_size(file.bytes)
                     ),
                     icon: if file.mime.starts_with("image/") {
                         "image"
@@ -98,7 +94,7 @@ pub(super) fn items(room: &Conversation, section: SharedSection) -> Vec<SharedIt
 
 pub(super) fn details(app: &App) -> Element<'_, Message> {
     let Some(room) = app.current_room() else {
-        return hint("Choose a conversation first.");
+        return hint(text("messages-choose-conversation"));
     };
     let identity = column![
         room_avatar(app, room, 64.0),
@@ -113,7 +109,11 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
     let actions = row![
         column![
             super::picker::mute_button(app, room, true),
-            hint(if room.muted { "Unmute" } else { "Mute" })
+            hint(text(if room.muted {
+                "messages-unmute-short"
+            } else {
+                "messages-mute-short"
+            }))
         ]
         .spacing(6)
         .align_x(iced::Alignment::Center)
@@ -121,36 +121,41 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
         detail_action(
             "messages-details-pin",
             "pin",
-            if room.pinned { "Unpin" } else { "Pin" },
+            text(if room.pinned {
+                "messages-unpin"
+            } else {
+                "messages-pin"
+            }),
             Message::Pin
         ),
         detail_action(
             "messages-details-archive",
             "archive",
-            if room.archived {
-                "Unarchive"
+            text(if room.archived {
+                "messages-unarchive"
             } else {
-                "Archive"
-            },
+                "messages-archive"
+            }),
             Message::Archive
         ),
     ]
     .spacing(12)
     .width(Length::Fill);
     let pages = [
-        (SharedSection::Media, "media", "Media"),
-        (SharedSection::Links, "links", "Links"),
-        (SharedSection::Files, "files", "Files"),
+        (SharedSection::Media, "media", "messages-shared-media"),
+        (SharedSection::Links, "links", "messages-shared-links"),
+        (SharedSection::Files, "files", "messages-shared-files"),
     ]
     .into_iter()
-    .map(|(section, key, label)| {
+    .map(|(section, key, label_key)| {
         let count = items(room, section).len();
+        let label = text(label_key);
         SwitcherPage::new(
             key,
             if count == 0 {
-                label.to_owned()
+                label
             } else {
-                format!("{label} {count}")
+                format!("{label} {}", l10n::format_number(count))
             },
         )
     })
@@ -172,7 +177,7 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
     )
     .stretch(true)
     .button_height(30.0)
-    .aria_label("Shared content from loaded messages");
+    .aria_label(text("messages-shared-content"));
     let entries = items(room, app.shared_section);
     let mut list = column![].spacing(6);
     if entries.is_empty() {
@@ -187,11 +192,11 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
                     .size(28.0)
                     .tint(app.themes.theme().palette.text_subtle)
                     .into_element(),
-                    hint(match app.shared_section {
-                        SharedSection::Media => "No shared photos or videos yet",
-                        SharedSection::Links => "No shared links yet",
-                        SharedSection::Files => "No shared files yet",
-                    }),
+                    hint(text(match app.shared_section {
+                        SharedSection::Media => "messages-no-shared-media",
+                        SharedSection::Links => "messages-no-shared-links",
+                        SharedSection::Files => "messages-no-shared-files",
+                    })),
                 ]
                 .spacing(12)
                 .align_x(iced::Alignment::Center),
@@ -238,7 +243,7 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
                     enzui_iced_core::semantics::Role::Button,
                 )
                 .label(label)
-                .description("Show this shared item in its conversation"),
+                .description(text("messages-show-shared-item")),
             )
             .padding(10)
             .width(Length::Fill)
@@ -271,15 +276,15 @@ pub(super) fn details(app: &App) -> Element<'_, Message> {
 fn detail_action<'a>(
     id: &'static str,
     icon: &str,
-    label: &'a str,
+    label: String,
     message: Message,
 ) -> Element<'a, Message> {
     column![
         enz_toolbar_icon(icon, message)
             .id(WidgetId::new(id))
             .size(36.0, 18.0)
-            .aria_label(label)
-            .tooltip(label),
+            .aria_label(label.clone())
+            .tooltip(label.clone()),
         hint(label)
     ]
     .spacing(5)

@@ -1,5 +1,5 @@
 use super::{Dialog, Message};
-use enzui_iced_core::localization::text;
+use crate::platform::localization::text;
 use enzui_iced_core::shortcut::{Modifier, NamedKey, Shortcut};
 use enzui_iced_core::{ShortcutBinding, action::KeyRouteScope};
 
@@ -67,7 +67,7 @@ impl super::App {
                 }
                 if let Err(error) = self.shortcuts.try_rebind(&action, chord, |chord| {
                     if chord.modifiers() == Modifier::NONE && chord.key().as_named().is_none() {
-                        ShortcutValidity::Invalid("Use a modifier with a typing key.".into())
+                        ShortcutValidity::Invalid(text("messages-shortcut-need-modifier"))
                     } else {
                         ShortcutValidity::Valid
                     }
@@ -79,10 +79,7 @@ impl super::App {
                 action,
                 event: KeyCapture::Cleared,
             } => {
-                self.shortcut_feedback = Some((
-                    action,
-                    "Choose a chord, or use Reset to restore the default.".into(),
-                ));
+                self.shortcut_feedback = Some((action, text("messages-shortcut-cleared")));
             }
             E::Capture {
                 event: KeyCapture::Cancelled,

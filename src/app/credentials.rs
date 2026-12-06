@@ -100,7 +100,7 @@ impl App {
             Ok(()) if self.session_is_current(session) => {
                 self.credential_keys.insert(key.account, key.key);
                 self.credential_cleanup.retain(|pending| *pending != key);
-                self.credential_notice = Some("Access token saved in the system keyring.".into());
+                self.credential_notice = Some(crate::platform::localization::text("messages-credential-saved"));
             }
             Ok(()) => {}
             Err(issue) => {

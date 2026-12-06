@@ -16,11 +16,11 @@ pub(super) fn anchored<'a>(
         .alignment(alignment)
         .width(352.0)
         .padding(8.0)
-        .label(if matches!(target, Popup::Emoji) {
-            "Emoji"
+        .label(text(if matches!(target, Popup::Emoji) {
+            "messages-emoji"
         } else {
-            "Reactions"
-        })
+            "messages-reactions"
+        }))
         .into_element()
 }
 
@@ -83,26 +83,26 @@ pub(super) fn mute_button<'a>(
         } else {
             "messages-mute"
         }))
-        .aria_label(if room.muted {
-            "Unmute notifications"
+        .aria_label(text(if room.muted {
+            "messages-unmute-notifications"
         } else {
-            "Mute notifications"
-        })
+            "messages-mute-notifications"
+        }))
         .active(open || room.muted)
-        .tooltip("Notifications")
+        .tooltip(text("messages-notification-page"))
         .relinquish_focus_while(open)
         .reclaim_focus_on_return((!open).then_some(token.clone()))
         .into_element();
     let menu = if let Some(Popup::Mute(key)) = app.popup.as_ref().filter(|_| visible) {
         let mut menu = enz_menu()
-            .label("Mute notifications")
+            .label(text("messages-mute-notifications"))
             .id_prefix("messages-mute-menu")
             .roving_self(true)
             .focus_return_to(token);
-        for &(label, duration) in crate::app::customization::MUTE_DURATIONS {
+        for &(label_key, duration) in crate::app::customization::MUTE_DURATIONS {
             menu = menu.push_item(EnzMenuItem::command(
-                label,
-                label,
+                label_key,
+                text(label_key),
                 Message::MuteFor(key.clone(), duration),
             ));
         }

@@ -5,29 +5,36 @@ use iced::widget::column;
 
 pub(super) fn view(app: &App) -> Element<'_, Message> {
     let state = &app.devices;
-    let mut body = column![enz_text("Devices").size(TextSize::Headline), hint("Choose devices for calls and try them locally. Test recordings stay in memory and are discarded when you leave this page.")].spacing(12);
-    for (label, kind, list, selected) in [
+    let mut body = column![
+        enz_text(text("messages-devices")).size(TextSize::Headline),
+        hint(text("messages-devices-intro"))
+    ]
+    .spacing(12);
+    for (label_key, empty_key, kind, list, selected) in [
         (
-            "Microphone",
+            "messages-microphone",
+            "messages-no-microphone",
             Kind::Microphone,
             &state.list.microphones,
             &state.selection.microphone,
         ),
         (
-            "Speaker",
+            "messages-speaker",
+            "messages-no-speaker",
             Kind::Speaker,
             &state.list.speakers,
             &state.selection.speaker,
         ),
         (
-            "Camera",
+            "messages-camera",
+            "messages-no-camera",
             Kind::Camera,
             &state.list.cameras,
             &state.selection.camera,
         ),
     ] {
         if list.is_empty() {
-            body = body.push(hint(format!("No {} available", label.to_lowercase())));
+            body = body.push(hint(text(empty_key)));
             continue;
         }
         let names = list.iter().map(|d| d.name.clone()).collect();
@@ -35,7 +42,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             .iter()
             .find(|d| &d.id == selected)
             .map(|d| d.name.clone());
-        body = body.push(enz_combo_box(label, names, current, move |name| {
+        body = body.push(enz_combo_box(text(label_key), names, current, move |name| {
             let id = list
                 .iter()
                 .find(|d| d.name == name)
@@ -45,7 +52,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         }));
     }
     body = body.push(
-        enz_preferences_row("Camera preview")
+        enz_preferences_row(text("messages-camera-preview"))
             .switch(state.camera_on, |on| Message::Devices(Event::Camera(on)))
             .enabled(
                 !state.list.cameras.is_empty()
@@ -58,7 +65,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         body = body.push(
             enzui_iced_widgets::image::enz_image_handle(frame.clone())
                 .fit(enzui_iced_widgets::image::EnzImageFit::Contain)
-                .alt_text("Live camera preview")
+                .alt_text(text("messages-live-camera-preview"))
                 .width(Length::Fill)
                 .height(Length::Fixed(180.0))
                 .into_element(),
@@ -67,11 +74,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     body = body.push(
         row![
             enz_button(
-                if state.recording {
-                    "Recording…"
+                text(if state.recording {
+                    "messages-recording"
                 } else {
-                    "Record 5 seconds"
-                },
+                    "messages-record-5s"
+                }),
                 Message::Devices(Event::Record)
             )
             .id(WidgetId::new("messages-devices-record"))
@@ -84,7 +91,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
                     && !state.list.microphones.is_empty()
                     && state.list.capture_available
             ),
-            enz_button("Play recording", Message::Devices(Event::Play))
+            enz_button(text("messages-play-recording"), Message::Devices(Event::Play))
                 .id(WidgetId::new("messages-devices-play"))
                 .icon("play")
                 .kind(ButtonKind::Secondary)
@@ -96,7 +103,10 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     );
     body = body.push(hint(&state.status));
     body.push(
-        enz_button("Refresh devices", Message::Devices(Event::Refresh))
+        enz_button(
+            text("messages-refresh-devices"),
+            Message::Devices(Event::Refresh),
+        )
             .id(WidgetId::new("messages-devices-refresh"))
             .kind(ButtonKind::Quiet)
             .size(ButtonSize::Sm)

@@ -12,7 +12,7 @@ mod shared;
 mod sidebar;
 pub(crate) mod transcript;
 
-use enzui_iced_core::localization::text;
+use crate::platform::localization::{self as l10n, text};
 use enzui_iced_widgets::app_shell::{
     ShellLayout, ShellTokens, SidebarHeader, enz_app_shell_with_geometry,
 };
@@ -35,9 +35,11 @@ pub fn root(app: &App) -> Element<'_, Message> {
         themed(app, || {
             let pane = if app.loading {
                 container(
-                    enzui_iced_widgets::status_page::enz_status_page("Loading conversations…")
-                        .icon("messages-square")
-                        .into_element(),
+                    enzui_iced_widgets::status_page::enz_status_page(text(
+                        "messages-loading-conversations",
+                    ))
+                    .icon("messages-square")
+                    .into_element(),
                 )
                 .center(Length::Fill)
                 .into()
@@ -171,7 +173,7 @@ fn titlebar(app: &App) -> Element<'_, Message> {
                 row![
                     profile_action(
                         room_avatar(app, room, 36.0),
-                        "Conversation profile".into(),
+                        text("messages-conversation-profile"),
                         "messages-title-avatar"
                     ),
                     iced::widget::column![
@@ -185,7 +187,11 @@ fn titlebar(app: &App) -> Element<'_, Message> {
                             .spacing(6)
                             .align_y(iced::Alignment::Center)
                             .into(),
-                            format!("Conversation details: {}", room.title),
+                            {
+                                let mut args = enzui_iced_core::localization::Arguments::new();
+                                args.set("name", room.title.as_str());
+                                l10n::text_with("messages-conversation-details-for", &args)
+                            },
                             "messages-title-name"
                         ),
                         hint(&room.subtitle),
@@ -251,7 +257,7 @@ fn room_actions<'a>(
                 .pinned()
                 .with_presentation(Presentation::Compact),
             enzui_iced_core::Action::new("messages-mute", Message::Mute)
-                .with_label("Notifications")
+                .with_label(text("messages-notification-page"))
                 .with_icon(enzui_iced_core::Icon::named("bell")),
             move |_, _| picker::mute_button(app, room, false),
         ),
@@ -266,22 +272,22 @@ fn room_actions<'a>(
         actions.push(ActionItem::icon(
             "messages-current-call",
             "phone",
-            "Current call",
+            text("messages-current-call"),
             Message::Open(Dialog::Call),
         ));
     } else {
-        for (id, kind, icon, label) in [
+        for (id, kind, icon, label_key) in [
             (
                 "messages-voice-call",
                 messages_protocols::calls::CallKind::Voice,
                 "phone",
-                "Voice call",
+                "messages-voice-call",
             ),
             (
                 "messages-video-call",
                 messages_protocols::calls::CallKind::Video,
                 "video",
-                "Video call",
+                "messages-video-call",
             ),
         ] {
             if app.demo
@@ -302,7 +308,7 @@ fn room_actions<'a>(
                         app.session(room.key.account),
                     )),
                 )
-                .with_label(label)
+                .with_label(text(label_key))
                 .with_icon(enzui_iced_core::Icon::named(icon))
                 .with_enabled(
                     !app.demo
@@ -426,7 +432,7 @@ fn encryption_lock(encryption: messages_core::Encryption) -> Element<'static, Me
             enzui_iced_widgets::icon::enz_icon("lock-keyhole")
                 .size(12.0)
                 .into_element(),
-            "This chat is end-to-end encrypted",
+            text("messages-e2e-tooltip"),
             iced::widget::tooltip::Position::Bottom,
         )
     } else {

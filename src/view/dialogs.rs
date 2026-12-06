@@ -8,30 +8,36 @@ use super::*;
 use crate::app::AccountField;
 
 pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> {
-    let (title, body): (&str, Element<'_, Message>) = match dialog {
+    let (title, body): (String, Element<'_, Message>) = match dialog {
         Dialog::Settings => return super::settings::view(app),
-        Dialog::Call => ("Call", super::calls::view(app)),
-        Dialog::ConnectAccount => ("Connect an account", connect_account(app)),
-        Dialog::NewConversation => ("New conversation", super::new_conversation::view(app)),
-        Dialog::NewThread(parent) => ("New thread", thread(app, parent)),
-        Dialog::Details => ("Conversation details", super::shared::details(app)),
+        Dialog::Call => (text("messages-call"), super::calls::view(app)),
+        Dialog::ConnectAccount => (text("messages-connect-account"), connect_account(app)),
+        Dialog::NewConversation => (
+            text("messages-new-conversation"),
+            super::new_conversation::view(app),
+        ),
+        Dialog::NewThread(parent) => (text("messages-new-thread"), thread(app, parent)),
+        Dialog::Details => (text("messages-details"), super::shared::details(app)),
         Dialog::DeleteConversation(key) => return delete_conversation(app, key),
         Dialog::DeleteMessage(key, id) => return delete_message(app, key, id),
         Dialog::AccountLogin(id) => (
-            if app.login.as_ref().is_some_and(|login| {
+            text(if app.login.as_ref().is_some_and(|login| {
                 login.account == *id
                     && matches!(
                         login.state,
                         messages_protocols::login::LoginState::MatrixRecovery
                     )
             }) {
-                "Restore encryption keys"
+                "messages-restore-encryption-keys"
             } else {
-                "Connect your account"
-            },
+                "messages-connect-your-account"
+            }),
             super::account_login::view(app, *id),
         ),
-        Dialog::AccountSettings(id) => ("Account settings", super::settings::account(app, *id)),
+        Dialog::AccountSettings(id) => (
+            text("messages-account-settings"),
+            super::settings::account(app, *id),
+        ),
         Dialog::RemoveAccount(id) => return remove_account(app, *id),
     };
     let radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.dialog);
@@ -58,17 +64,17 @@ fn connect_account(app: &App) -> Element<'_, Message> {
     let selected = app
         .registry
         .descriptor(&app.account_form.protocol)
-        .map(|item| item.name)
-        .unwrap_or("Choose a platform");
+        .map(|item| item.name.to_owned())
+        .unwrap_or_else(|| text("messages-choose-platform"));
     let protocol = column![
-        enz_text("Platform").size(TextSize::Body),
+        enz_text(text("messages-platform")).size(TextSize::Body),
         enzui_iced_widgets::menu_button::enz_menu_button(
             selected,
             &app.platform_model,
             &app.platform_menu,
             Message::PlatformMenu
         )
-        .aria_label("Platform")
+        .aria_label(text("messages-platform"))
         .menu_id(WidgetId::new("messages-platform-menu"))
         .popup_width(300.0)
         .enabled(app.pending_service.is_none())
@@ -82,7 +88,7 @@ fn connect_account(app: &App) -> Element<'_, Message> {
         form = form.push(
             enzui_iced_widgets::checkbox::enz_checkbox(
                 app.account_form.managed,
-                "Manage this connection in Messages",
+                text("messages-manage-connection"),
                 |value| Message::AccountField(AccountField::Managed(value)),
             )
             .id(WidgetId::new("messages-connect-managed")),
@@ -92,24 +98,24 @@ fn connect_account(app: &App) -> Element<'_, Message> {
         match app.account_form.protocol.as_str() {
             "matrix" => {
                 form = form.push(matrix_server(app));
-                form = form.push(hint("Sign in with the same account you use in Element or another Matrix app. Your password or browser sign-in comes next."));
+                form = form.push(hint(text("messages-matrix-managed-hint")));
             }
 
-            "signal" => form = form.push(hint("Link Messages from Signal on your phone using the QR code in the next step. No developer registration is needed.")),
-            "whatsapp" => form = form.push(hint("On your phone, open WhatsApp → Linked devices → Link a device, then scan the QR code in the next step.")),
+            "signal" => form = form.push(hint(text("messages-signal-managed-hint"))),
+            "whatsapp" => form = form.push(hint(text("messages-whatsapp-managed-hint"))),
             _ => {}
         }
     } else {
         form = form.push(enz_text_field(
-            "Server or local bridge",
+            text("messages-server-or-bridge"),
             "https://…",
             &app.account_form.endpoint,
             |value| Message::AccountField(AccountField::Endpoint(value)),
         ));
         form = form.push(
             enz_text_field(
-                "Access token",
-                "Token from your account or local bridge",
+                text("messages-access-token"),
+                text("messages-access-token-placeholder"),
                 &app.account_form.token,
                 |value| Message::AccountField(AccountField::Token(value.into())),
             )
@@ -118,7 +124,7 @@ fn connect_account(app: &App) -> Element<'_, Message> {
         form = form.push(
             enzui_iced_widgets::checkbox::enz_checkbox(
                 app.account_form.remember_token,
-                "Remember token in the system keyring",
+                text("messages-remember-token"),
                 |remember| Message::AccountField(AccountField::RememberToken(remember)),
             )
             .id(WidgetId::new("messages-connect-remember")),
@@ -127,7 +133,7 @@ fn connect_account(app: &App) -> Element<'_, Message> {
             form = form.push(
                 enzui_iced_widgets::checkbox::enz_checkbox(
                     app.account_form.native_bridge,
-                    "Use the encrypted Matrix SDK bridge",
+                    text("messages-use-matrix-bridge"),
                     |value| Message::AccountField(AccountField::NativeBridge(value)),
                 )
                 .id(WidgetId::new("messages-connect-native")),
@@ -135,7 +141,7 @@ fn connect_account(app: &App) -> Element<'_, Message> {
         }
         if !app.account_form.native_bridge {
             form = form.push(enz_text_field(
-                "Your user ID",
+                text("messages-your-user-id"),
                 "@you:example.org",
                 &app.account_form.user,
                 |value| Message::AccountField(AccountField::User(value)),
@@ -146,13 +152,13 @@ fn connect_account(app: &App) -> Element<'_, Message> {
         }
     }
     let connect = enz_button(
-        if busy {
-            "Starting connection…"
+        text(if busy {
+            "messages-starting-connection"
         } else if app.account_form.editing.is_some() {
-            "Reconnect"
+            "messages-reconnect"
         } else {
-            "Connect"
-        },
+            "messages-connect"
+        }),
         Message::Connect,
     )
     .id(WidgetId::new("messages-connect-submit"))
@@ -168,16 +174,19 @@ fn connect_account(app: &App) -> Element<'_, Message> {
     }
     if !app.credential_failed.is_empty() {
         form = form.push(
-            enz_button("Retry keyring cleanup", Message::RetryCredentials)
-                .id(WidgetId::new("messages-connect-keyring-retry"))
-                .kind(ButtonKind::Secondary),
+            enz_button(
+                text("messages-retry-keyring-cleanup"),
+                Message::RetryCredentials,
+            )
+            .id(WidgetId::new("messages-connect-keyring-retry"))
+            .kind(ButtonKind::Secondary),
         );
     }
     column![
         enz_scroll_view(form).height(Length::Shrink.max(420.0)),
         row![
             Space::new().width(Length::Fill),
-            enz_button("Cancel", Message::CloseDialog)
+            enz_button(text("messages-cancel"), Message::CloseDialog)
                 .id(WidgetId::new("messages-connect-cancel"))
                 .kind(ButtonKind::Quiet),
             connect
@@ -192,13 +201,15 @@ fn matrix_server(app: &App) -> Element<'_, Message> {
     use crate::app::matrix_servers::Server;
     let form = &app.account_form;
     let busy = app.pending_service.is_some();
+    let server_label = |server: Server| match server {
+        Server::MatrixOrg => text("messages-matrix-server-default"),
+        Server::Custom => text("messages-matrix-server-custom"),
+        other => other.label().to_owned(),
+    };
     let select = enzui_iced_widgets::combo_box::enz_combo_box(
-        "Server",
-        Server::ALL
-            .iter()
-            .map(|server| server.label().to_owned())
-            .collect(),
-        Some(form.matrix_server.label().into()),
+        text("messages-server"),
+        Server::ALL.iter().copied().map(server_label).collect(),
+        Some(server_label(form.matrix_server)),
         |_| Message::AccountField(AccountField::MatrixServer(Server::default())),
     )
     .on_select_index(|index| Message::AccountField(AccountField::MatrixServer(Server::ALL[index])))
@@ -209,7 +220,7 @@ fn matrix_server(app: &App) -> Element<'_, Message> {
     if form.matrix_server == Server::Custom {
         body = body.push(
             enz_text_field(
-                "Server address",
+                text("messages-server-address"),
                 "https://matrix.example.org",
                 &form.endpoint,
                 |value| Message::AccountField(AccountField::Endpoint(value)),
@@ -217,13 +228,13 @@ fn matrix_server(app: &App) -> Element<'_, Message> {
             .id(WidgetId::new("messages-matrix-custom-server"))
             .enabled(!busy),
         );
-        body = body.push(hint("Enter the homeserver URL shown in your Element account settings, or ask your server administrator."));
+        body = body.push(hint(text("messages-matrix-custom-hint")));
     } else if form.matrix_server == Server::Mozilla {
-        body = body.push(hint("For Matrix IDs ending in :mozilla.org. Continue in your browser to sign in with Mozilla."));
+        body = body.push(hint(text("messages-matrix-mozilla-hint")));
     } else if form.matrix_server == Server::Tchncs {
-        body = body.push(hint("For Matrix IDs ending in :tchncs.de. Already use a different server? Choose Custom server…"));
+        body = body.push(hint(text("messages-matrix-tchncs-hint")));
     } else {
-        body = body.push(hint("Use this for Matrix IDs ending in :matrix.org, such as @alex:matrix.org. For a work, school or other server, choose Custom server…"));
+        body = body.push(hint(text("messages-matrix-org-hint")));
     }
     body.into()
 }
@@ -234,11 +245,13 @@ fn remove_account(app: &App, id: messages_core::AccountId) -> Element<'_, Messag
         .accounts
         .iter()
         .find(|account| account.id == id)
-        .map(|account| account.label.as_str())
-        .unwrap_or("this account");
+        .map(|account| account.label.clone())
+        .unwrap_or_else(|| text("messages-this-account"));
+    let mut args = enzui_iced_core::localization::Arguments::new();
+    args.set("name", label.as_str());
     confirmation(
         app,
-        enzui_iced_core::localized!("messages-remove-account-title", "name" => label),
+        l10n::text_with("messages-remove-account-title", &args),
         text("messages-remove-account-body"),
         "messages-remove-account",
         Message::RemoveAccount(id),
@@ -255,7 +268,7 @@ fn delete_message<'a>(
             .iter()
             .find(|item| item.id == id && !item.deleted)
     }) else {
-        return hint("This message has already been removed.");
+        return hint(text("messages-message-already-removed"));
     };
     confirmation(
         app,
@@ -279,11 +292,13 @@ fn delete_conversation<'a>(app: &'a App, key: &messages_core::RoomKey) -> Elemen
     let title = app
         .store
         .room(key)
-        .map(|room| room.title.as_str())
-        .unwrap_or("this conversation");
+        .map(|room| room.title.clone())
+        .unwrap_or_else(|| text("messages-this-conversation"));
+    let mut args = enzui_iced_core::localization::Arguments::new();
+    args.set("name", title.as_str());
     confirmation(
         app,
-        enzui_iced_core::localized!("messages-delete-history-title", "name" => title),
+        l10n::text_with("messages-delete-history-title", &args),
         text("messages-delete-history-body"),
         "messages-delete",
         Message::DeleteConversation(key.clone()),
@@ -316,10 +331,13 @@ fn thread<'a>(app: &'a App, parent: &messages_core::RoomKey) -> Element<'a, Mess
     let room = app.store.room(parent);
     let key = parent.clone();
     column![
-        hint(room.map(|r| r.title.as_str()).unwrap_or("Conversation")),
+        hint(
+            room.map(|r| r.title.clone())
+                .unwrap_or_else(|| text("messages-conversation"))
+        ),
         enz_text_field(
-            "Name",
-            "A name for this conversation",
+            text("messages-name"),
+            text("messages-thread-name-placeholder"),
             &app.thread_name,
             Message::ThreadName
         )
@@ -328,11 +346,11 @@ fn thread<'a>(app: &'a App, parent: &messages_core::RoomKey) -> Element<'a, Mess
         row![
             Space::new().width(Length::Fill),
             enz_button(
-                if app.new_busy {
-                    "Creating…"
+                text(if app.new_busy {
+                    "messages-creating"
                 } else {
-                    "Create"
-                },
+                    "messages-create"
+                }),
                 Message::StartThread(key)
             )
             .id(WidgetId::new("messages-thread-create"))

@@ -15,9 +15,12 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             enzui_iced_widgets::icon::enz_icon("messages-square")
                 .size(40.0)
                 .into_element(),
-            enz_text("Start with an account").size(TextSize::Headline),
-            hint("Bring your conversations from Signal, WhatsApp or Matrix."),
-            enz_button("Connect an account", Message::Open(Dialog::ConnectAccount))
+            enz_text(text("messages-start-with-account")).size(TextSize::Headline),
+            hint(text("messages-start-with-account-body")),
+            enz_button(
+                text("messages-connect-account"),
+                Message::Open(Dialog::ConnectAccount),
+            )
                 .id(WidgetId::new("messages-new-connect"))
                 .kind(ButtonKind::Primary)
                 .icon("plus"),
@@ -61,31 +64,36 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     let account = accounts
         .iter()
         .find(|account| Some(account.id) == app.new_account);
-    let placeholder = match account.map(|a| a.protocol.as_str()) {
-        Some("signal") => "Phone number or Signal username",
-        Some("whatsapp") => "Phone number, including country code",
-        Some("matrix") => "@person:server or #room:server",
-        _ => "Recipient",
-    };
+    let placeholder = text(match account.map(|a| a.protocol.as_str()) {
+        Some("signal") => "messages-recipient-signal",
+        Some("whatsapp") => "messages-recipient-whatsapp",
+        Some("matrix") => "messages-recipient-matrix",
+        _ => "messages-recipient",
+    });
     let can_start = account.is_some_and(|a| {
         a.capabilities.supports(Capability::StartConversation) && app.adapters.contains_key(&a.id)
     });
     let mut content = column![
-        hint("Send with"),
+        hint(text("messages-send-with")),
         enz_scroll_view(account_picker)
             .axis(enzui_iced_widgets::scroll_view::Axis::Horizontal)
             .height(Length::Fixed(36.0)),
-        enz_text_field("To", placeholder, &app.new_recipient, Message::NewRecipient)
-            .enabled(!app.new_busy && can_start)
-            .on_submit(Message::StartConversation),
+        enz_text_field(
+            text("messages-to"),
+            placeholder,
+            &app.new_recipient,
+            Message::NewRecipient
+        )
+        .enabled(!app.new_busy && can_start)
+        .on_submit(Message::StartConversation),
         row![
             Space::new().width(Length::Fill),
             enz_button(
-                if app.new_busy {
-                    "Opening…"
+                text(if app.new_busy {
+                    "messages-opening"
                 } else {
-                    "Start conversation"
-                },
+                    "messages-start-conversation"
+                }),
                 Message::StartConversation
             )
             .id(WidgetId::new("messages-new-start"))
@@ -99,7 +107,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     if let Some(account) = account
         && !can_start
     {
-        content = content.push(hint(if app.adapters.contains_key(&account.id) { "Open an existing conversation below, or configure the channels this account can access in Settings." } else { "Reconnect this account in Settings to start a conversation." }));
+        content = content.push(hint(text(if app.adapters.contains_key(&account.id) {
+            "messages-cannot-start-configured"
+        } else {
+            "messages-cannot-start-reconnect"
+        })));
     }
     let query = app.new_recipient.trim().to_lowercase();
     let rooms: Vec<_> = app
@@ -111,11 +123,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         .collect();
     if !rooms.is_empty() {
         content = content.push(
-            enz_text(if query.is_empty() {
-                "Recent conversations"
+            enz_text(text(if query.is_empty() {
+                "messages-recent-conversations"
             } else {
-                "Conversations"
-            })
+                "messages-conversations"
+            }))
             .size(TextSize::Caption)
             .weight_rung(enzui_iced_theme::WeightRung::Semibold),
         );

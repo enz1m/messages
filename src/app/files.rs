@@ -93,7 +93,7 @@ impl App {
         };
         let paths: Result<Vec<_>, _> = result.uris.iter().map(|uri| uri.to_path()).collect();
         let Ok(paths) = paths else {
-            self.notice = Some("Choose files from this computer.".into());
+            self.notice = Some(crate::platform::localization::text("messages-notice-choose-local-files").into());
             return Task::none();
         };
         match purpose {

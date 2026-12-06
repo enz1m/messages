@@ -565,7 +565,12 @@ impl App {
             }
             Message::ClipboardWritten(result) => {
                 if let Err(error) = result {
-                    self.notice = Some(format!("Could not copy the message: {error}").into());
+                    let mut args = enzui_iced_core::localization::Arguments::new();
+                args.set("error", error.as_str());
+                self.notice = Some(
+                    crate::platform::localization::text_with("messages-notice-copy-failed", &args)
+                        .into(),
+                );
                 }
             }
             Message::InsertEmoji(emoji) => {

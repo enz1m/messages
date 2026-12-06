@@ -62,7 +62,7 @@ fn main() -> iced::Result {
             app::App::update,
             view::root,
         )
-        .title("Messages")
+        .title(|_: &_| platform::localization::text("messages-messages"))
         .theme(app::App::theme)
         .subscription(app::App::subscription)
         .window(settings),

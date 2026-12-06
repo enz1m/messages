@@ -124,11 +124,11 @@ fn build<'a>(
                 header = header.push(
                     container(
                         enz_button(
-                            if app.history_busy.contains(&room.key) {
-                                "Loading older messages…"
+                            text(if app.history_busy.contains(&room.key) {
+                                "messages-loading-older"
                             } else {
-                                "Load older messages"
-                            },
+                                "messages-load-older"
+                            }),
                             Message::LoadOlder(room.key.clone()),
                         )
                         .id(WidgetId::new("messages-load-older"))
@@ -156,14 +156,7 @@ fn build<'a>(
                     .date_naive()
                     != date
             {
-                let local = message.timestamp.with_timezone(&chrono::Local);
-                let label = if date == chrono::Local::now().date_naive() {
-                    "Today".into()
-                } else if Some(date) == chrono::Local::now().date_naive().pred_opt() {
-                    "Yesterday".into()
-                } else {
-                    local.format("%A, %-d %B").to_string()
-                };
+                let label = l10n::format_date_heading(date, chrono::Local::now().date_naive());
                 content = content.push(
                     container(hint(label))
                         .center_x(Length::Fill)

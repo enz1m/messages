@@ -14,9 +14,9 @@ pub(super) fn pane<'a>(
 ) -> Element<'a, Message> {
     let Some(room) = app.current_room() else {
         return container(
-            enz_status_page("Your conversations, together")
+            enz_status_page(text("messages-empty-title"))
                 .icon("messages-square")
-                .description("Connect Signal, Matrix or WhatsApp to get started.")
+                .description(text("messages-empty-description"))
                 .primary_action(
                     enzui_iced_core::Action::new(
                         "messages-connect",
@@ -51,21 +51,25 @@ pub(super) fn pane<'a>(
         top_banner_placed = true;
     }
     if app.locked_history(room) {
-        let mut notice = enzui_iced_widgets::banner::enz_banner("Unlock encrypted history")
-            .body("Restore your encryption keys to load unavailable history. Messages this device can read appear below.")
-            .icon("shield")
-            .dismissible(false)
-            .id_prefix(format!("messages-key-recovery-{}-{}",room.key.account,room.key.room));
+        let mut notice =
+            enzui_iced_widgets::banner::enz_banner(text("messages-locked-history-title"))
+                .body(text("messages-locked-history-body"))
+                .icon("shield")
+                .dismissible(false)
+                .id_prefix(format!(
+                    "messages-key-recovery-{}-{}",
+                    room.key.account, room.key.room
+                ));
         if app
             .adapters
             .get(&room.key.account)
             .is_some_and(|adapter| adapter.supports_encryption_recovery())
         {
             notice = notice
-                .action_text("Restore encryption keys")
+                .action_text(text("messages-restore-encryption-keys"))
                 .on_action(Message::MatrixRecovery(room.key.account));
         } else {
-            notice = notice.body("Reconnect this Matrix account in Settings, then restore your encryption keys. Readable messages remain available below.");
+            notice = notice.body(text("messages-locked-history-reconnect"));
         }
         body = body.push(
             container(notice.into_element()).padding(
@@ -93,20 +97,26 @@ pub(super) fn pane<'a>(
             + 1;
         column![
             row![
-                hint(format!("{} of {} matches", position, hits.len())),
+                hint({
+                    let mut args = enzui_iced_core::localization::Arguments::new();
+                    args.set("position", l10n::format_number(position));
+                    args.set("total", l10n::format_number(hits.len()));
+                    args.set("count", hits.len() as u64);
+                    l10n::text_with("messages-search-match-count", &args)
+                }),
                 Space::new().width(Length::Fill),
                 enz_toolbar_icon("chevron-up", Message::SearchStep(-1))
                     .id(WidgetId::new("messages-search-previous"))
-                    .aria_label("Previous match")
-                    .tooltip("Previous match"),
+                    .aria_label(text("messages-previous-match"))
+                    .tooltip(text("messages-previous-match")),
                 enz_toolbar_icon("chevron-down", Message::SearchStep(1))
                     .id(WidgetId::new("messages-search-next"))
-                    .aria_label("Next match")
-                    .tooltip("Next match"),
+                    .aria_label(text("messages-next-match"))
+                    .tooltip(text("messages-next-match")),
                 enz_toolbar_icon("x", Message::Search(String::new()))
                     .id(WidgetId::new("messages-search-clear"))
-                    .aria_label("Clear search")
-                    .tooltip("Clear search")
+                    .aria_label(text("messages-clear-search"))
+                    .tooltip(text("messages-clear-search"))
             ]
             .spacing(6)
             .padding(
@@ -146,9 +156,9 @@ pub(super) fn pane<'a>(
                     })
                     .material(enzui_iced_theme::MaterialStyle::FlatFrosted)
                     .id(WidgetId::new("messages-jump-latest"))
-                    .aria_label("Jump to latest messages")
+                    .aria_label(text("messages-jump-latest"))
                     .into_element(),
-                "Jump to latest messages",
+                text("messages-jump-latest"),
                 iced::widget::tooltip::Position::Top,
             ))
             .align_right(Length::Fill)
@@ -182,30 +192,27 @@ pub(super) fn bubble<'a>(
     } else {
         ChatRole::Assistant
     };
+    let deleted_body;
     let body = if message.deleted {
-        "Message deleted"
+        deleted_body = text("messages-message-deleted");
+        deleted_body.as_str()
     } else {
         &message.body
     };
-    let mut stamp = message
-        .timestamp
-        .with_timezone(&chrono::Local)
-        .format("%H:%M")
-        .to_string();
+    let mut stamp = l10n::format_time(message.timestamp);
     if message.edited {
-        stamp.push_str(" · edited");
-    }
-    if message.own && !message.delivery.label().is_empty() {
         stamp.push_str(" · ");
-        stamp.push_str(message.delivery.label());
-        if room.kind == RoomKind::Group
-            && matches!(message.delivery, Delivery::Read | Delivery::Delivered)
-        {
-            stamp.push_str(" by a member");
-        }
+        stamp.push_str(&text("messages-edited"));
+    }
+    if message.own
+        && let Some(delivery) =
+            l10n::delivery_label(&message.delivery, room.kind == RoomKind::Group)
+    {
+        stamp.push_str(" · ");
+        stamp.push_str(&delivery);
     }
     let mut footer = row![if app.search_hit.as_ref() == Some(&message.id) {
-        enz_text(format!("{stamp} · Search match"))
+        enz_text(format!("{stamp} · {}", text("messages-search-match")))
             .size(TextSize::Caption)
             .tone(TextTone::Accent)
             .into_element()
@@ -216,7 +223,7 @@ pub(super) fn bubble<'a>(
     .align_y(iced::Alignment::Center);
     if let (Some(transaction), Delivery::Failed(_)) = (message.transaction, &message.delivery) {
         footer = footer.push(
-            enz_button("Retry", Message::Retry(transaction))
+            enz_button(text("messages-retry"), Message::Retry(transaction))
                 .id(WidgetId::from(format!(
                     "messages-retry-{}-{}-{transaction}",
                     room.key.account, room.key.room
@@ -229,7 +236,11 @@ pub(super) fn bubble<'a>(
     for reaction in &message.reactions {
         reactions = reactions.push(
             enz_button(
-                format!("{} {}", reaction.emoji, reaction.count),
+                format!(
+                    "{} {}",
+                    reaction.emoji,
+                    l10n::format_number(reaction.count)
+                ),
                 Message::Action(
                     room.key.clone(),
                     MessageAction::React {
@@ -333,9 +344,9 @@ pub(super) fn bubble<'a>(
                         .size(TextSize::Caption)
                         .weight_rung(enzui_iced_theme::WeightRung::Semibold),
                     enz_text(if original.deleted {
-                        "Message deleted"
+                        text("messages-message-deleted")
                     } else {
-                        &original.body
+                        original.body.clone()
                     })
                     .color(body_ink)
                     .size(TextSize::Caption)
@@ -373,7 +384,7 @@ pub(super) fn bubble<'a>(
                 room.key.account, room.key.room, message.id
             )))
             .document_key((&room.key, &message.id, body))
-            .label("Message text")
+            .label(text("messages-message-text"))
             .on_copy(Message::Copy)
             .into_element()
     };
@@ -444,7 +455,11 @@ pub(super) fn bubble<'a>(
                     .border_width(0.0)
                     .radius(enzui_iced_theme::text_defaults::shape_radius(|s| s.media))
                     .width(Length::Fill)
-                    .aria_label(format!("Open preview {}", attachment.name))
+                    .aria_label({
+                        let mut args = enzui_iced_core::localization::Arguments::new();
+                        args.set("name", attachment.name.as_str());
+                        l10n::text_with("messages-open-preview", &args)
+                    })
                     .into_element(),
                 );
             }
@@ -474,9 +489,9 @@ pub(super) fn bubble<'a>(
                         .width(Length::Fill),
                     enz_text(
                         if app.attachment_busy(&room.key, &message.id, &attachment.id) {
-                            "Loading…".into()
+                            text("messages-loading")
                         } else {
-                            file_size(attachment.bytes)
+                            l10n::format_file_size(attachment.bytes)
                         }
                     )
                     .size(TextSize::Caption)
@@ -494,8 +509,12 @@ pub(super) fn bubble<'a>(
                         room.key.account, room.key.room, message.id, attachment.id
                     )))
                     .tokens(attachment_tokens)
-                    .aria_label(format!("Open file {}", attachment.name))
-                    .tooltip("Open file")
+                    .aria_label({
+                        let mut args = enzui_iced_core::localization::Arguments::new();
+                        args.set("name", attachment.name.as_str());
+                        l10n::text_with("messages-open-file-named", &args)
+                    })
+                    .tooltip(text("messages-open-file"))
                     .enabled(
                         (attachment.id.starts_with("local:")
                             || app.adapters.contains_key(&room.key.account))
@@ -514,8 +533,12 @@ pub(super) fn bubble<'a>(
                         room.key.account, room.key.room, message.id, attachment.id
                     )))
                     .tokens(attachment_tokens)
-                    .aria_label(format!("Save file {}", attachment.name))
-                    .tooltip("Save file")
+                    .aria_label({
+                        let mut args = enzui_iced_core::localization::Arguments::new();
+                        args.set("name", attachment.name.as_str());
+                        l10n::text_with("messages-save-file-named", &args)
+                    })
+                    .tooltip(text("messages-save-file"))
                     .enabled(
                         (attachment.id.starts_with("local:")
                             || app.adapters.contains_key(&room.key.account))
@@ -595,7 +618,7 @@ pub(super) fn bubble<'a>(
         })
         .border_width(0.0)
         .width(Length::Fill)
-        .aria_label("Select message")
+        .aria_label(text("messages-select-message"))
         .into_element()
     };
     let key = room.key.clone();
@@ -626,11 +649,7 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
     names.dedup();
     let mut dock = column![].width(Length::Fill);
     if !names.is_empty() {
-        let status = enzui_iced_widgets::progress_text::enz_progress_text(format!(
-            "{} {} typing…",
-            names.join(", "),
-            if names.len() == 1 { "is" } else { "are" }
-        ))
+        let status = enzui_iced_widgets::progress_text::enz_progress_text(l10n::typing_label(&names))
         .size(TextSize::Headline)
         .backdrop(app.themes.theme().palette.surface_elevated)
         .into_element();
@@ -661,17 +680,17 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         return container(
             enzui_iced_widgets::glass::enz_glass(
                 row![
-                    enz_text(format!("{} selected", app.selected_messages.len()))
+                    enz_text(l10n::selected_count_label(app.selected_messages.len()))
                         .weight_rung(enzui_iced_theme::WeightRung::Semibold),
                     Space::new().width(Length::Fill),
-                    enz_button("Copy", Message::CopySelected)
+                    enz_button(text("messages-copy"), Message::CopySelected)
                         .id(WidgetId::new("messages-copy-selection"))
                         .kind(ButtonKind::Quiet)
                         .icon("copy")
                         .size(ButtonSize::Sm),
                     enz_toolbar_icon("x", Message::ClearMessageSelection)
                         .id(WidgetId::new("messages-finish-selection"))
-                        .aria_label("Finish selection")
+                        .aria_label(text("messages-finish-selection"))
                 ]
                 .spacing(8)
                 .align_y(iced::Alignment::Center)
@@ -690,7 +709,8 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
             capabilities
                 .get(Capability::SendText)
                 .reason()
-                .unwrap_or("Messages cannot be sent here."),
+                .map(str::to_owned)
+                .unwrap_or_else(|| text("messages-cannot-send-here")),
         ))
         .padding(20)
         .width(Length::Fill)
@@ -700,8 +720,8 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         app,
         enz_toolbar_icon("smile", Message::TogglePopup(crate::app::Popup::Emoji))
             .id(iced::advanced::widget::Id::new("messages-emoji"))
-            .aria_label("Insert emoji")
-            .tooltip("Emoji"),
+            .aria_label(text("messages-insert-emoji"))
+            .tooltip(text("messages-emoji")),
         crate::app::Popup::Emoji,
         enzui_iced_core::placement::Alignment::Start,
     );
@@ -712,13 +732,13 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         && !app.persistence_blocked;
     let attachment = enz_toolbar_icon("paperclip", Message::AttachFiles)
         .id(WidgetId::new("messages-attach"))
-        .aria_label("Attach a file")
+        .aria_label(text("messages-attach-a-file"))
         .tooltip(
             capabilities
                 .get(Capability::AttachFiles)
                 .reason()
-                .unwrap_or("Attach files")
-                .to_owned(),
+                .map(str::to_owned)
+                .unwrap_or_else(|| text("messages-attach-files")),
         )
         .enabled(attachment_enabled);
     let attachment = iced::widget::mouse_area(attachment).interaction(if attachment_enabled {
@@ -731,8 +751,8 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         && !app.persistence_blocked
         && !app.file_busy.contains(&room.key);
     let composer = enz_text_area(&app.editor, Message::Editor)
-        .placeholder("Write a message…")
-        .aria_label("Message text")
+        .placeholder(text("messages-write-message"))
+        .aria_label(text("messages-message-text"))
         .id(iced::advanced::widget::Id::new("messages-composer"))
         .auto_grow(1, 7)
         .read_only(app.loading || app.persistence_blocked || app.stopping())
@@ -758,16 +778,16 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                     Message::Send,
                 )
                 .id(WidgetId::new("messages-send"))
-                .aria_label(if app.editing.is_some() {
-                    "Save edit"
+                .aria_label(text(if app.editing.is_some() {
+                    "messages-save-edit"
                 } else {
-                    "Send message"
-                })
-                .tooltip(if app.editing.is_some() {
-                    "Save edit"
+                    "messages-send-message"
+                }))
+                .tooltip(text(if app.editing.is_some() {
+                    "messages-save-edit"
                 } else {
-                    "Send message"
-                })
+                    "messages-send-message"
+                }))
                 .enabled(send_enabled),
             )
             .interaction(if send_enabled {
@@ -808,13 +828,17 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                 .size(TextSize::Caption)
                 .single_line_elided()
                 .width(Length::Fill),
-            enz_text(file_size(file.bytes))
+            enz_text(l10n::format_file_size(file.bytes))
                 .size(TextSize::Caption)
                 .tone(TextTone::Muted),
             enz_toolbar_icon("x", Message::RemoveAttachment(file.id))
                 .id(WidgetId::from(format!("messages-remove-file-{}", file.id)))
-                .aria_label(format!("Remove file {}", file.name))
-                .tooltip("Remove file")
+                .aria_label({
+                    let mut args = enzui_iced_core::localization::Arguments::new();
+                    args.set("name", file.name.as_str());
+                    l10n::text_with("messages-remove-file-named", &args)
+                })
+                .tooltip(text("messages-remove-file"))
         ]
         .spacing(8)
         .align_y(iced::Alignment::Center);
@@ -826,7 +850,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         );
     }
     if app.file_busy.contains(&room.key) {
-        draft = draft.push(hint("Preparing attachments…"));
+        draft = draft.push(hint(text("messages-preparing-attachments")));
     }
     let mut contents = column![].spacing(4);
     if !room.draft_attachments.is_empty() || app.file_busy.contains(&room.key) {
@@ -840,12 +864,19 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
     )
     .width(Length::Fill);
     let context = if let Some(editing) = &app.editing {
-        Some(format!("Editing: {}", editing.body))
+        let mut args = enzui_iced_core::localization::Arguments::new();
+        args.set("body", editing.body.as_str());
+        Some(l10n::text_with("messages-editing-preview", &args))
     } else {
         room.reply_to
             .as_ref()
             .and_then(|id| room.messages.iter().find(|message| &message.id == id))
-            .map(|message| format!("Replying to {}: {}", message.sender_name, message.body))
+            .map(|message| {
+                let mut args = enzui_iced_core::localization::Arguments::new();
+                args.set("sender", message.sender_name.as_str());
+                args.set("body", message.body.as_str());
+                l10n::text_with("messages-replying-preview", &args)
+            })
     };
     let mut content = column![].spacing(8);
     if let Some(context) = context {
@@ -857,8 +888,8 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                     .width(Length::Fill),
                 enz_toolbar_icon("x", Message::CancelReply)
                     .id(WidgetId::new("messages-cancel-reply"))
-                    .aria_label("Cancel reply or edit")
-                    .tooltip("Cancel")
+                    .aria_label(text("messages-cancel-reply-or-edit"))
+                    .tooltip(text("messages-cancel"))
             ]
             .spacing(8)
             .align_y(iced::Alignment::Center),
@@ -885,16 +916,6 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
     .enabled(attachment_enabled)
     .key(drop_key)
     .into()
-}
-
-fn file_size(bytes: u64) -> String {
-    if bytes >= 1024 * 1024 {
-        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
-    } else if bytes >= 1024 {
-        format!("{:.0} KB", bytes as f64 / 1024.0)
-    } else {
-        format!("{bytes} B")
-    }
 }
 
 pub(super) fn bubble_fill(app: &App, name: &str) -> iced::Color {
