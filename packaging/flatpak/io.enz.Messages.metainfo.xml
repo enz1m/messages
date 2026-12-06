@@ -21,6 +21,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.9" date="2026-12-06">
+      <description><p>Messages is now available in 11 languages, with dates, times and numbers formatted for your region. Shared file sizes use decimal units, matching your file manager.</p></description>
+    </release>
     <release version="0.1.8" date="2026-12-02">
       <description><p>Search conversations and messages more quickly. Messages follows your system theme.</p></description>
     </release>
