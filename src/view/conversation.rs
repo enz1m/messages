@@ -50,6 +50,18 @@ pub(super) fn pane<'a>(
         );
         top_banner_placed = true;
     }
+    if let Some(warning) = super::phone::scam_banner(app, room) {
+        body = body.push(
+            container(warning).padding(
+                iced::Padding::ZERO
+                    .top(if top_banner_placed { 0.0 } else { geometry.content_inset[0] + 8.0 })
+                    .left(side_padding)
+                    .right(side_padding)
+                    .bottom(8.0),
+            ),
+        );
+        top_banner_placed = true;
+    }
     if app.locked_history(room) {
         let mut notice = enzui_iced_widgets::banner::enz_banner("Unlock encrypted history")
             .body("Restore your encryption keys to load unavailable history. Messages this device can read appear below.")
@@ -791,7 +803,9 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         (
             row![emoji]
                 .extend(attach)
+                .extend(super::phone::sim_chip(app, room))
                 .push(field)
+                .extend(super::phone::later_button(app, room, send_enabled))
                 .push(send)
                 .spacing(2)
                 .align_y(iced::Alignment::Center)
@@ -804,7 +818,9 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
             Some(
                 row![emoji]
                     .extend(attach)
+                    .extend(super::phone::sim_chip(app, room))
                     .push(Space::new().width(Length::Fill))
+                    .extend(super::phone::later_button(app, room, send_enabled))
                     .push(send)
                     .spacing(4)
                     .align_y(iced::Alignment::Center)
@@ -867,6 +883,10 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         contents =
             contents.push(container(draft).padding(iced::Padding::ZERO.left(12).right(8).top(8)));
     }
+    let contents = match super::phone::later_panel(app, room) {
+        Some(panel) => contents.push(panel),
+        None => contents,
+    };
     let contents = contents.push(composer);
     let contents = match actions {
         Some(actions) => contents

@@ -25,7 +25,8 @@ mod new_conversation;
 mod notice;
 mod notifications;
 mod os_lifecycle;
-mod phone;
+pub(crate) mod phone;
+pub use phone::launch_links;
 mod presence;
 pub(super) mod previews;
 mod search;
@@ -58,6 +59,8 @@ use uuid::Uuid;
 pub enum Filter {
     All,
     Unread,
+    /// Phone: texts from numbers that aren't contacts and that you haven't written to
+    Unknown,
     Archived,
 }
 
@@ -238,6 +241,8 @@ pub enum Message {
     Devices(devices::Event),
     Call(calls::Event),
     Launched,
+    /// The phone's texts: SIMs, texts sent later, blocking, opening a number (`phone.rs`)
+    PhoneTexts(phone::TextsEvent),
     ToggleOverflow,
     ToggleSidebarOverflow,
     DismissSidebarOverflow,
@@ -394,6 +399,7 @@ pub struct App {
     pub selected_messages: HashSet<String>,
     pub collapsed_rooms: HashSet<RoomKey>,
     pub composer_height: f32,
+    pub phone_texts: phone::PhoneTexts,
     pub search: String,
     pub search_hit: Option<String>,
     pub editor: text_editor::Content,
@@ -560,6 +566,7 @@ impl App {
             selected_messages: HashSet::new(),
             collapsed_rooms: HashSet::new(),
             composer_height: 94.0,
+            phone_texts: phone::PhoneTexts::default(),
             search: String::new(),
             search_hit: None,
             editor: text_editor::Content::new(),
@@ -760,6 +767,7 @@ impl App {
                 Subscription::none()
             },
             tick,
+            self.phone_texts_subscription(),
             self.notice_expiry
                 .armed()
                 .map_or_else(Subscription::none, |(deadline, wait)| {
@@ -782,6 +790,7 @@ impl App {
             )
             .into_iter()
             .filter(|room| self.account_filter.is_none_or(|id| room.key.account == id))
+            .filter(|room| self.filter != Filter::Unknown || self.unknown_texter(room))
             .collect()
     }
 

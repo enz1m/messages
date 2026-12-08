@@ -121,8 +121,7 @@ impl Sms {
     /// One conversation per person: the same number written nationally ("089…") and
     /// internationally ("+35389…") compares equal on its last 9 digits, as phones do
     fn number_key(address: &str) -> String {
-        let digits: String = address.chars().filter(char::is_ascii_digit).collect();
-        if digits.len() >= 9 { digits[digits.len() - 9..].to_owned() } else { address.trim().to_owned() }
+        number_key(address)
     }
 
     fn timestamp(ms: i64) -> DateTime<Utc> {
@@ -283,7 +282,7 @@ impl Adapter for Sms {
         self.validate_send(request)?;
         let c = self.conn().await?;
         let p = MessagesProxy::new(&c).await.map_err(|e| self.phone_error(e))?;
-        p.send(&request.room.room, &request.body, DEFAULT_SIM).await.map_err(|e| self.phone_error(e))?;
+        p.send(&request.room.room, &request.body, sim_for(&request.room.room)).await.map_err(|e| self.phone_error(e))?;
         Ok(format!("sms-sent-{}", request.transaction))
     }
 
@@ -323,5 +322,165 @@ impl Adapter for Sms {
         }
         let name = self.name_of(&number).await;
         Ok(self.conversation(&number, &name, Vec::new(), false))
+    }
+}
+
+// ── The phone's texts beyond the adapter: the SIM a conversation sends from, texts sent later,
+// blocking, scam warnings (enzim phone services; the app calls these for SMS conversations) ──
+
+/// One conversation per person: the same number written nationally ("089…") and
+/// internationally ("+35389…") compares equal on its last 9 digits, as phones do
+pub fn number_key(address: &str) -> String {
+    let digits: String = address.chars().filter(char::is_ascii_digit).collect();
+    if digits.len() >= 9 { digits[digits.len() - 9..].to_owned() } else { address.trim().to_owned() }
+}
+
+/// The same number in different spellings
+pub fn same_number(a: &str, b: &str) -> bool {
+    number_key(a) == number_key(b)
+}
+
+/// The protocol id of the phone's own texts
+pub const PROTOCOL: &str = "sms";
+
+/// The SIM each conversation (by number) sends from, while the app runs; the phone's default for
+/// texts otherwise
+static SIM_CHOICE: std::sync::LazyLock<Mutex<HashMap<String, i32>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub fn set_sim(room: &str, sim: i32) {
+    if let Ok(mut m) = SIM_CHOICE.lock() {
+        m.insert(number_key(room), sim);
+    }
+}
+
+pub fn sim_for(room: &str) -> i32 {
+    SIM_CHOICE.lock().ok().and_then(|m| m.get(&number_key(room)).copied()).unwrap_or(DEFAULT_SIM)
+}
+
+/// A SIM that can send texts: (id to send with, name, the default for texts)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SimCard {
+    pub id: i32,
+    /// Its slot, 0-based
+    pub slot: i32,
+    pub name: String,
+    pub default_for_messages: bool,
+}
+
+/// A text waiting to be sent (phone services 1.9)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaterText {
+    pub id: i64,
+    pub address: String,
+    pub body: String,
+    pub at_ms: i64,
+}
+
+const DEST: &str = "org.enzim.Phone";
+const PATH: &str = "/org/enzim/Phone";
+
+async fn bus() -> Result<zbus::Connection, String> {
+    zbus::Connection::session().await.map_err(|e| format!("Phone services are not available: {e}"))
+}
+
+/// The SIMs in the phone
+pub async fn sims() -> Result<Vec<SimCard>, String> {
+    let c = bus().await?;
+    let p = enzim_phone::SimsProxy::new(&c).await.map_err(|e| e.to_string())?;
+    Ok(p.list()
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|s| SimCard { id: s.id, slot: s.slot, name: s.name, default_for_messages: s.default_for_messages })
+        .collect())
+}
+
+/// Send `body` to `address` at `at_ms` (ms since 1970) from the conversation's SIM: the phone
+/// sends it then, whether or not this app runs
+pub async fn schedule(address: String, body: String, at_ms: i64) -> Result<i64, String> {
+    let c = bus().await?;
+    let sim = sim_for(&address);
+    let r = c
+        .call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "Schedule", &(address.as_str(), body.as_str(), sim, at_ms))
+        .await
+        .map_err(later_error)?;
+    r.body().deserialize::<i64>().map_err(|e| e.to_string())
+}
+
+/// The texts still waiting, soonest first
+pub async fn scheduled() -> Result<Vec<LaterText>, String> {
+    let c = bus().await?;
+    let r = c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "List", &()).await.map_err(later_error)?;
+    let list: Vec<(i64, String, String, i64)> = r.body().deserialize().map_err(|e| e.to_string())?;
+    Ok(list.into_iter().map(|(id, address, body, at_ms)| LaterText { id, address, body, at_ms }).collect())
+}
+
+pub async fn cancel_scheduled(id: i64) -> Result<(), String> {
+    let c = bus().await?;
+    c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "Cancel", &(id,)).await.map_err(later_error)?;
+    Ok(())
+}
+
+/// No more calls or texts from `number` (Android's blocked numbers)
+pub async fn block(number: String) -> Result<(), String> {
+    let c = bus().await?;
+    c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.Blocking"), "Block", &(number.as_str(),))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn later_error(e: zbus::Error) -> String {
+    let t = e.to_string();
+    if t.contains("UnknownInterface") || t.contains("UnknownMethod") {
+        "This phone can't send texts later yet (update enzimOS).".into()
+    } else if t.contains("InvalidArgs") && t.contains("passed") {
+        "That time has passed.".into()
+    } else {
+        t
+    }
+}
+
+/// A text that looks like a scam: a link (or a number to call back) and the wording scams use (a
+/// parcel fee, a locked account, a prize, "verify"). One-time codes from a bank or a service aren't
+/// flagged: they carry no link. Only worth a warning from someone who isn't a contact and whom
+/// you haven't written to.
+pub fn likely_scam(body: &str) -> bool {
+    let b = body.to_lowercase();
+    let link = b.contains("http")
+        || b.contains("www.")
+        || [".ly/", ".co/", ".info", ".top/", ".xyz", ".click", ".link/", "bit.ly", "tinyurl"].iter().any(|t| b.contains(t));
+    const WORDS: [&str; 26] = [
+        "parcel", "package", "delivery", "redeliver", "customs fee", "shipping fee", "suspended", "locked", "unusual activity",
+        "verify your", "confirm your", "update your", "account has been", "won", "winner", "prize", "claim", "gift card",
+        "refund", "tax", "crypto", "bitcoin", "urgent", "final notice", "pay now", "click",
+    ];
+    let words = WORDS.iter().filter(|w| b.contains(*w)).count();
+    (link && words >= 1) || words >= 3
+}
+
+#[cfg(test)]
+mod phone_text_tests {
+    use super::*;
+
+    #[test]
+    fn scams_not_codes() {
+        assert!(likely_scam("Your parcel is held: pay the customs fee at https://dhl-fee.top/x"));
+        assert!(!likely_scam("Your verification code is 123456"));
+        assert!(!likely_scam("See you at 8?"));
+    }
+
+    #[test]
+    fn spellings() {
+        assert!(same_number("0899529202", "+353899529202"));
+        assert!(same_number("089 952 9202", "+353 89 952 9202"));
+        assert!(!same_number("0899529202", "0899529203"));
+    }
+
+    #[test]
+    fn sim_choice_by_number() {
+        set_sim("+353861234567", 3);
+        assert_eq!(sim_for("0861234567"), 3);
+        assert_eq!(sim_for("0870000000"), DEFAULT_SIM);
     }
 }

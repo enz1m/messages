@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- On an enzimOS phone, the phone's texts do everything the system's own Messages did: choose the
+  SIM a conversation sends from, send a text later (the phone sends it at its time), see a warning
+  with Block for texts that look like a scam from an unknown number, and filter to unknown numbers.
+- `sms:` links open the conversation with that number, also in a Messages window that is already
+  open.
+
 ## 0.1.5 — 2026-11-30
 
 - Translate the app into the supported desktop languages.

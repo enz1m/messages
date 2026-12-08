@@ -2,7 +2,7 @@ use enzui_iced_theme::EnzThemeMode;
 use iced::{Task, widget::text_editor};
 use messages_core::ConnectionState;
 
-use super::{App, Dialog, Message};
+use super::{App, Dialog, Message, phone};
 
 impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -358,9 +358,19 @@ impl App {
                     .map(|event| Message::Theme(Box::new(event)));
             }
             Message::Launched => {
-                let (_, raise) = self.instance.drain(None);
-                return Task::batch([raise, self.lifecycle_wake()]);
+                let (opened, raise) = self.instance.drain(None);
+                // `sms:` links (the shell's Phone and its notifications open texts here)
+                let links: Vec<String> = opened
+                    .into_iter()
+                    .flat_map(|intent| match intent {
+                        enzui_iced_core::activation::ApplicationIntent::Open(uris) => uris,
+                        _ => Vec::new(),
+                    })
+                    .collect();
+                let open = self.open_links(links);
+                return Task::batch([raise, self.lifecycle_wake(), open]);
             }
+            Message::PhoneTexts(event) => return self.phone_texts(event),
             Message::ToggleSidebarOverflow => {
                 self.sidebar_overflow_open = !self.sidebar_overflow_open
             }
@@ -705,7 +715,12 @@ impl App {
                 }
             }
             Message::Synced(account, result) => {
+                let first = self.is_sms_room(&messages_core::RoomKey::new(account, String::new()))
+                    && !self.phone_texts.asked;
                 self.sync_finished(account, result);
+                // the phone's texts are in: links waiting for them open, SIMs and waiting texts load
+                let refresh = if first { self.refresh_phone_texts() } else { Task::none() };
+                return Task::batch([refresh, self.open_pending_texts()]);
             }
             Message::TranscriptViewport(key, size) => return self.transcript_viewport(key, size),
             Message::TranscriptMeasured(key, generation, row, measurement) => {
@@ -869,10 +884,13 @@ impl App {
                 let sweep = self.sweep_account_erasures();
                 // On the phone, the phone's own texts are an account from the start (SMS)
                 let sms = self.phone_sms_account();
+                let links = phone::take_launch_links();
+                let links = self.open_links(links);
                 return Task::batch([
                     theme,
                     sweep,
                     sms,
+                    links,
                     self.restore_accounts(),
                     self.save(),
                     self.credential_tasks(),

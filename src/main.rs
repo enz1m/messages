@@ -25,7 +25,13 @@ fn main() -> iced::Result {
         .apply_to_window_settings(settings);
     let instance = match SingleInstance::start(&app_id) {
         InstanceStart::Forwarded => return Ok(()),
-        InstanceStart::Owner(instance, _) => instance,
+        InstanceStart::Owner(instance, intent) => {
+            // `sms:` links it was started with open once the phone's texts are in
+            if let enzui_iced_core::activation::ApplicationIntent::Open(links) = intent {
+                app::launch_links(links);
+            }
+            instance
+        }
     };
     let _state_lock = match enzui_iced_core::atomic_state::StateLock::try_acquire(&path) {
         Ok(Some(lock)) => lock,
