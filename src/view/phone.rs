@@ -119,6 +119,29 @@ pub(super) fn sim_chip<'a>(app: &'a App, room: &'a Conversation) -> Option<Eleme
     )
 }
 
+/// A phone's composer: the SIM as a small badge at the start of the text field (its slot
+/// number; a tap switches), so the field keeps the row's width
+pub(super) fn sim_badge<'a>(app: &'a App, room: &'a Conversation) -> Option<Element<'a, Message>> {
+    if !app.is_sms_room(&room.key) {
+        return None;
+    }
+    let label = app.sim_label(&room.key)?;
+    let slot = app.sim_slot(&room.key)?;
+    // a snug badge: the text beside it gets the width
+    let mut tokens = ButtonSize::Xs.tokens();
+    tokens.padding_x = 6.0;
+    tokens.gap = 3.0;
+    Some(
+        enz_button(format!("{}", slot + 1), Message::PhoneTexts(TextsEvent::CycleSim(room.key.clone())))
+            .icon("card-sim")
+            .kind(ButtonKind::Quiet)
+            .size_tokens(tokens)
+            .id(WidgetId::new("messages-sms-sim"))
+            .aria_label(format!("Sends from {label}. Switch SIM"))
+            .into_element(),
+    )
+}
+
 /// The clock beside Send: send the text later
 pub(super) fn later_button<'a>(app: &'a App, room: &'a Conversation, enabled: bool) -> Option<Element<'a, Message>> {
     if !app.is_sms_room(&room.key) || app.editing.is_some() {

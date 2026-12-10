@@ -793,19 +793,24 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         .supports(Capability::AttachFiles)
         .then_some(Element::from(attachment));
     let (composer, actions): (Element<'_, Message>, Option<Element<'_, Message>>) = if compact {
-        let field = enzui_iced_widgets::surface::enz_surface(composer.into_element())
+        // the SIM and "send later" sit inside the field, so the text gets the row's width
+        let inner = row![]
+            .extend(super::phone::sim_badge(app, room))
+            .push(container(composer.into_element()).width(Length::Fill))
+            .extend(super::phone::later_button(app, room, send_enabled))
+            .spacing(2)
+            .align_y(iced::Alignment::Center);
+        let field = enzui_iced_widgets::surface::enz_surface(inner)
             .fill_resolved(|theme| theme.palette().background.weak.color)
             .border_width(0.0)
-            .padding([0, 4])
-            .radius(20.0)
+            .padding([2, 4])
+            .radius(22.0)
             .width(Length::Fill)
             .into_element();
         (
             row![emoji]
                 .extend(attach)
-                .extend(super::phone::sim_chip(app, room))
                 .push(field)
-                .extend(super::phone::later_button(app, room, send_enabled))
                 .push(send)
                 .spacing(2)
                 .align_y(iced::Alignment::Center)

@@ -158,22 +158,30 @@ impl App {
 
     /// The SIM this conversation sends from (with two or more)
     pub fn sim_label(&self, key: &RoomKey) -> Option<String> {
-        if self.phone_texts.sims.len() < 2 {
-            return None;
-        }
-        let chosen = sms::sim_for(&key.room);
-        let sim = self
-            .phone_texts
-            .sims
-            .iter()
-            .find(|s| s.id == chosen)
-            .or_else(|| self.phone_texts.sims.iter().find(|s| s.default_for_messages))
-            .or_else(|| self.phone_texts.sims.first())?;
+        let sim = self.chosen_sim(key)?;
         // two SIMs of one carrier: which slot
         if self.phone_texts.sims.iter().filter(|s| s.name == sim.name).count() > 1 || sim.name.trim().is_empty() {
             return Some(format!("SIM {}", sim.slot + 1));
         }
         Some(sim.name.chars().take(10).collect())
+    }
+
+    /// The slot (0, 1) of the SIM this conversation sends from, with two SIMs
+    pub fn sim_slot(&self, key: &RoomKey) -> Option<u32> {
+        self.chosen_sim(key).map(|s| s.slot.max(0) as u32)
+    }
+
+    fn chosen_sim(&self, key: &RoomKey) -> Option<&SimCard> {
+        if self.phone_texts.sims.len() < 2 {
+            return None;
+        }
+        let chosen = sms::sim_for(&key.room);
+        self.phone_texts
+            .sims
+            .iter()
+            .find(|s| s.id == chosen)
+            .or_else(|| self.phone_texts.sims.iter().find(|s| s.default_for_messages))
+            .or_else(|| self.phone_texts.sims.first())
     }
 
     /// While texts wait, the list is read again now and then (sent ones leave it)
