@@ -21,6 +21,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.11" date="2026-12-12">
+      <description><p>Opens faster and uses less memory.</p></description>
+    </release>
     <release version="0.1.10" date="2026-12-10">
       <description><p>Interface and accessibility improvements.</p></description>
     </release>
