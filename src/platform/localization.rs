@@ -47,15 +47,6 @@ pub fn localizer() -> Localizer {
     localizer
 }
 
-#[cfg(test)]
-pub fn for_locale(tag: &str) -> Localizer {
-    Localizer::new(
-        CATALOG.clone(),
-        vec![tag.parse().expect("valid test locale")],
-        "en-US".parse().expect("valid fallback locale"),
-    )
-}
-
 pub fn current() -> Localizer {
     enzui_iced_core::localization::scoped().unwrap_or_else(localizer)
 }

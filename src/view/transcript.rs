@@ -65,24 +65,15 @@ pub(crate) fn view<'a>(
             geometry.content_inset[0]
         },
         rail,
-        None,
     )
 }
-#[cfg(test)]
-pub(crate) fn counted_view<'a>(
-    app: &'a App,
-    room: &'a Conversation,
-    count: Rc<std::cell::Cell<usize>>,
-) -> Element<'a, Message> {
-    build(app, room, false, 48.0, iced::Padding::ZERO, Some(count))
-}
+
 fn build<'a>(
     app: &'a App,
     room: &'a Conversation,
     compact: bool,
     inset: f32,
     rail: iced::Padding,
-    probe: Option<std::rc::Rc<std::cell::Cell<usize>>>,
 ) -> Element<'a, Message> {
     let state = app.scroll_positions.get(&room.key);
     let indices = state.map_or_else(
@@ -115,9 +106,6 @@ fn build<'a>(
     let measure_key = room.key.clone();
     let measured_rows = indices.clone();
     let list = enz_virtual_list_variable(Rc::new(rows), heights, move |_, index| {
-        if let Some(count) = &probe {
-            count.set(count.get() + 1);
-        }
         let row: Element<'a, Message> = if *index == 0 {
             let mut header = iced::widget::column![Space::new().height(inset)];
             if room.has_older {
