@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13
+
+- A shorter titlebar fade keeps more of the conversation visible.
+
 ## 0.1.5 — 2026-11-30
 
 - Translate the app into the supported desktop languages.
