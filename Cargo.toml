@@ -62,7 +62,7 @@ incremental = false
 debug = "line-tables-only"
 
 [profile.test.package."*"]
-opt-level = 2
+opt-level = 0
 debug = 0
 incremental = false
 
