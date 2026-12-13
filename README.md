@@ -41,6 +41,17 @@ provider sessions.
 Discord and Telegram are unavailable. Unsupported saved accounts remain read-only.
 See [protocol support and limits](docs/protocols.md) for provider-specific behavior.
 
+## Install with Flatpak
+
+Run these commands on an x86-64 Linux desktop with Flatpak.
+
+```sh
+flatpak remote-add --user --if-not-exists enzimos https://flatpak.enzim.dev/enzimos.flatpakrepo
+flatpak install --user enzimos io.enz.Messages
+```
+
+If the launcher opens an older build, see [Flatpak troubleshooting](https://enzim.dev/docs/apps#install-with-flatpak).
+
 ## Build and run
 
 Use Rust **1.99.1** and the native development libraries required by enzUI:
