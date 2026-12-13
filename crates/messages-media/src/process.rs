@@ -6,7 +6,10 @@ use tokio::{
 };
 
 pub(crate) fn ffmpeg() -> Command {
-    let mut cmd = Command::new("ffmpeg");
+    configure(Command::new("ffmpeg"))
+}
+
+fn configure(mut cmd: Command) -> Command {
     cmd.args([
         "-nostdin",
         "-hide_banner",
@@ -160,7 +163,22 @@ pub fn camera_stream(selection: &Selection) -> Result<Child, String> {
 
 /// Decode H.264 stdin to bounded-size PNG frames for the native call view.
 pub fn decode_video() -> Result<Child, String> {
-    let mut cmd = ffmpeg();
+    // Capture and playback need device sockets. Only the remote bitstream
+    // decoder is pipe-only and can run without access to the session.
+    let mobile = option_env!("ENZ_MOBILE_BUILD").is_some();
+    let mut cmd = if mobile {
+        let mut launcher = Command::new(if std::path::Path::new("/.flatpak-info").exists() {
+            "/app/bin/enzui-confine"
+        } else {
+            "/usr/local/bin/enzui-confine"
+        });
+        launcher
+            .env_clear()
+            .args(["-", "-", "-", "/usr/bin/ffmpeg"]);
+        configure(launcher)
+    } else {
+        ffmpeg()
+    };
     cmd.args(["-max_pixels", "8294400"]);
     cmd.args([
         "-f",
@@ -177,6 +195,17 @@ pub fn decode_video() -> Result<Child, String> {
         "2",
         "pipe:1",
     ]);
+    if mobile {
+        // Preserve the launcher's setup diagnostics without piping stderr
+        // into the PNG stream or leaving an unread pipe.
+        return cmd
+            .kill_on_drop(true)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map_err(|e| format!("Cannot start confined video decoder: {e}"));
+    }
     spawn(&mut cmd, true)
 }
 
