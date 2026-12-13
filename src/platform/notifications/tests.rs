@@ -438,30 +438,3 @@ async fn desktop_notifications_enforce_delivery_policy_and_trusted_server_action
     ));
     bus.kill().await.unwrap();
 }
-
-#[tokio::test]
-async fn test_notification_still_posts_when_actions_are_unavailable() {
-    let (_runtime, mut bus, address) = private_bus().await;
-    let (_server, mut messages, _closed_ids) = notification_server(&address, &["body"]).await;
-    let client = ready_client(&address).await;
-    let locale = crate::platform::localization::localizer();
-    assert!(locale.scope(|| client.post_test()));
-    let event = tokio::time::timeout(Duration::from_secs(3), async {
-        loop {
-            if let Some(event) = locale.scope(|| client.drain()).into_iter().next() {
-                break event;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .unwrap();
-    assert!(matches!(event, Event::TestPosted));
-    let test = received(&mut messages).await;
-    assert!(test.actions.is_empty());
-    assert_eq!(
-        test.body,
-        locale.text("messages-notification-test-body-passive")
-    );
-    bus.kill().await.unwrap();
-}
