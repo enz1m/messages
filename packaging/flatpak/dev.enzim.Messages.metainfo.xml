@@ -5,7 +5,7 @@
   <summary>Chat over Signal, Matrix, and WhatsApp</summary>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
-  <developer id="io.github.enz1m">
+  <developer id="dev.enzim">
     <name>enzUI contributors</name>
   </developer>
   <launchable type="desktop-id">dev.enzim.Messages.desktop</launchable>
