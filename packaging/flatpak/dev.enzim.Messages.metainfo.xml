@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <component type="desktop-application">
-  <id>io.enz.Messages</id>
+  <id>dev.enzim.Messages</id>
   <name>Messages</name>
   <summary>Chat over Signal, Matrix, and WhatsApp</summary>
   <metadata_license>MIT</metadata_license>
@@ -8,7 +8,7 @@
   <developer id="io.github.enz1m">
     <name>enzUI contributors</name>
   </developer>
-  <launchable type="desktop-id">io.enz.Messages.desktop</launchable>
+  <launchable type="desktop-id">dev.enzim.Messages.desktop</launchable>
   <content_rating type="oars-1.1" />
   <description>
     <p>Read and send messages through supported Signal, Matrix, and WhatsApp accounts. Manage conversations, attach files, and receive desktop notifications.</p>
@@ -21,6 +21,7 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.14" date="2026-12-15"><description><p>The app ID is now dev.enzim.Messages.</p></description></release>
     <release version="0.1.13" date="2026-12-13">
       <description><p>A shorter titlebar fade keeps more of the conversation visible.</p></description>
     </release>

@@ -26,7 +26,7 @@ fn app_in(directory: &std::path::Path) -> App {
     app.loading = false;
     app.account_form.managed = false;
     app.storage_path = directory.join("state.json");
-    app.theme_writer.path = Some(directory.join("config/enzui/io.enz.Messages.toml"));
+    app.theme_writer.path = Some(directory.join("config/enzui/dev.enzim.Messages.toml"));
     app
 }
 

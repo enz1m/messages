@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.14
+
+- The app ID is now dev.enzim.Messages.
+
 ## 0.1.13
 
 - A shorter titlebar fade keeps more of the conversation visible.
