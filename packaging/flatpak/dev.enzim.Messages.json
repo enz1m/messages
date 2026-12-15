@@ -7,7 +7,7 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "enz-messages",
+  "command": "enzim-messages",
   "finish-args": [
     "--socket=wayland",
     "--device=dri",
@@ -24,8 +24,8 @@
       "name": "messages",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enz-messages",
-        "install -Dm755 target/release/enz-messages /app/bin/enz-messages",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-messages",
+        "install -Dm755 target/release/enzim-messages /app/bin/enzim-messages",
         "install -Dm644 assets/dev.enzim.Messages.desktop /app/share/applications/dev.enzim.Messages.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Messages.metainfo.xml /app/share/metainfo/dev.enzim.Messages.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Messages.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Messages.svg",

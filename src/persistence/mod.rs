@@ -35,7 +35,7 @@ pub fn state_path() -> PathBuf {
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
         });
-    base.join("enz-messages/state.json")
+    base.join("enzim-messages/state.json")
 }
 
 pub fn sample_path() -> PathBuf {
