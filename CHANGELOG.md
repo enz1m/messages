@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.15
+
+- The app command is now enzim-messages, and integration with the desktop uses the dev.enzim service names.
+
 ## 0.1.14
 
 - The app ID is now dev.enzim.Messages.
