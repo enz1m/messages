@@ -1,4 +1,5 @@
 use super::{App, Dialog, Message, jobs};
+use crate::platform::localization::text;
 use iced::Task;
 use messages_media::{Devices, Selection};
 use std::sync::Arc;
@@ -85,7 +86,7 @@ impl App {
                 self.devices.selection = self.preferences.media_devices.clone();
                 let generation = self.devices.generation;
                 self.devices.busy = true;
-                self.devices.status = "Looking for devices…".into();
+                self.devices.status = text("messages-devices-looking");
                 self.track_job(
                     jobs::Kind::MediaCheck,
                     messages_media::discover(),
@@ -110,12 +111,11 @@ impl App {
                     self.changed();
                 }
                 self.devices.list = list;
-                self.devices.status = if self.devices.list.capture_available {
-                    "Camera and microphone stay off until you start a check."
+                self.devices.status = text(if self.devices.list.capture_available {
+                    "messages-devices-idle"
                 } else {
-                    "Install FFmpeg with PulseAudio and camera support to run device checks."
-                }
-                .into();
+                    "messages-devices-no-capture"
+                });
                 return Task::none();
             }
             Event::Select(kind, id) => {
@@ -140,7 +140,7 @@ impl App {
             Event::Camera(enabled) => {
                 if !enabled {
                     self.devices.stop();
-                    self.devices.status = "Camera preview stopped.".into();
+                    self.devices.status = text("messages-devices-camera-stopped");
                     return Task::none();
                 }
                 if self.devices.busy || self.devices.list.cameras.is_empty() {
@@ -149,7 +149,7 @@ impl App {
                 self.preferences.media_devices = self.devices.selection.clone();
                 self.changed();
                 self.devices.camera_on = true;
-                self.devices.status = "Camera preview is on. Turn it off before recording.".into();
+                self.devices.status = text("messages-devices-camera-on");
                 return self.device_event(Event::FrameTick);
             }
             Event::FrameTick if self.devices.camera_on && !self.devices.busy => {
@@ -181,7 +181,7 @@ impl App {
                 self.changed();
                 self.devices.recording = true;
                 self.devices.recording_bytes = None;
-                self.devices.status = "Recording a five-second microphone test…".into();
+                self.devices.status = text("messages-devices-recording");
                 self.track_job(
                     jobs::Kind::MediaCheck,
                     async move { messages_media::record_test(&selection).await },
@@ -195,8 +195,7 @@ impl App {
                 match result {
                     Ok(bytes) => {
                         self.devices.recording_bytes = Some(Arc::new(bytes));
-                        self.devices.status =
-                            "Recording ready. Play it through the selected speaker.".into();
+                        self.devices.status = text("messages-devices-recorded");
                     }
                     Err(error) => self.devices.status = error,
                 }
@@ -207,13 +206,15 @@ impl App {
                     return Task::none();
                 };
                 self.devices.busy = true;
-                self.devices.status = "Playing the microphone test…".into();
+                self.devices.status = text("messages-devices-playing");
                 self.track_job(jobs::Kind::MediaCheck, async move { messages_media::play_test(&selection, bytes.as_ref().clone()).await }, move |result| Message::Devices(Event::Played(generation, result)))
             }
             Event::Played(ticket, result) if ticket == generation => {
                 self.devices.job.take();
                 self.devices.busy = false;
-                self.devices.status = result.err().unwrap_or_else(|| "Playback finished.".into());
+                self.devices.status = result
+                    .err()
+                    .unwrap_or_else(|| text("messages-devices-played"));
                 return Task::none();
             }
             _ => return Task::none(),

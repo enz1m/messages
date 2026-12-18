@@ -5,32 +5,32 @@ use messages_protocols::calls::{CallKind, CallPhase};
 
 pub(super) fn view(app: &App) -> Element<'_, Message> {
     let Some(call) = app.calls.active.as_ref() else {
-        return hint("Call ended.");
+        return hint(text("messages-call-ended-sentence"));
     };
     let title = app
         .store
         .room(&call.room)
-        .map(|r| r.title.as_str())
-        .unwrap_or("Call");
+        .map(|r| r.title.clone())
+        .unwrap_or_else(|| text("messages-call"));
     let mut body = column![
         enz_text(title).size(TextSize::Headline),
         hint(format!(
             "{} · {}",
             if call.snapshot.kind == CallKind::Video {
-                "Video call"
+                text("messages-video-call")
             } else {
-                "Voice call"
+                text("messages-voice-call")
             },
-            call.snapshot.encryption.label()
+            l10n::encryption_label(call.snapshot.encryption)
         )),
-        enz_text(call.snapshot.phase.label()).size(TextSize::Body),
+        enz_text(l10n::call_phase_label(call.snapshot.phase)).size(TextSize::Body),
     ]
     .spacing(12);
     if let Some(preview) = &call.preview {
         body = body.push(
             enzui_iced_widgets::image::enz_image_handle(preview.clone())
                 .fit(enzui_iced_widgets::image::EnzImageFit::Contain)
-                .alt_text("Call video")
+                .alt_text(text("messages-call-video"))
                 .width(Length::Fill)
                 .height(Length::Fixed(240.0))
                 .into_element(),
@@ -43,7 +43,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     if call.snapshot.phase == CallPhase::Incoming {
         actions = actions.push(
             enz_button(
-                "Answer",
+                text("messages-call-answer"),
                 Message::Call(Event::Accept(call.snapshot.id, call.session)),
             )
             .id(WidgetId::new("messages-call-answer"))
@@ -55,9 +55,9 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         actions = actions.push(
             enz_button(
                 if call.snapshot.muted {
-                    "Unmute"
+                    text("messages-call-unmute")
                 } else {
-                    "Mute"
+                    text("messages-call-mute")
                 },
                 Message::Call(Event::Mute(
                     call.snapshot.id,
@@ -79,9 +79,9 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             actions = actions.push(
                 enz_button(
                     if call.snapshot.camera_on {
-                        "Stop camera"
+                        text("messages-call-stop-camera")
                     } else {
-                        "Start camera"
+                        text("messages-call-start-camera")
                     },
                     Message::Call(Event::Camera(
                         call.snapshot.id,
@@ -104,11 +104,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     actions = actions.push(
         enz_button(
             if call.snapshot.phase.finished() {
-                "Close"
+                text("messages-close")
             } else if call.snapshot.phase == CallPhase::Incoming {
-                "Decline"
+                text("messages-call-decline")
             } else {
-                "End call"
+                text("messages-call-end")
             },
             Message::Call(Event::End(call.snapshot.id, call.session)),
         )

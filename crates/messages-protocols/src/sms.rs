@@ -1,4 +1,4 @@
-//! SMS: texts from the phone's own number, through enzim phone services (`org.enzim.Phone`,
+//! SMS: texts from the phone's own number, through enzim phone services (`dev.enzim.Phone1`,
 //! enzim-phoned on the session bus, which asks the user once before an app may read texts).
 //!
 //! One conversation per number; contact names come from the phone's contacts. Sending uses the
@@ -376,8 +376,8 @@ pub struct LaterText {
     pub at_ms: i64,
 }
 
-const DEST: &str = "org.enzim.Phone";
-const PATH: &str = "/org/enzim/Phone";
+const DEST: &str = "dev.enzim.Phone1";
+const PATH: &str = "/dev/enzim/Phone1";
 
 async fn bus() -> Result<zbus::Connection, String> {
     zbus::Connection::session().await.map_err(|e| format!("Phone services are not available: {e}"))
@@ -401,7 +401,7 @@ pub async fn schedule(address: String, body: String, at_ms: i64) -> Result<i64, 
     let c = bus().await?;
     let sim = sim_for(&address);
     let r = c
-        .call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "Schedule", &(address.as_str(), body.as_str(), sim, at_ms))
+        .call_method(Some(DEST), PATH, Some("dev.enzim.Phone1.TextsLater"), "Schedule", &(address.as_str(), body.as_str(), sim, at_ms))
         .await
         .map_err(later_error)?;
     r.body().deserialize::<i64>().map_err(|e| e.to_string())
@@ -410,21 +410,21 @@ pub async fn schedule(address: String, body: String, at_ms: i64) -> Result<i64, 
 /// The texts still waiting, soonest first
 pub async fn scheduled() -> Result<Vec<LaterText>, String> {
     let c = bus().await?;
-    let r = c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "List", &()).await.map_err(later_error)?;
+    let r = c.call_method(Some(DEST), PATH, Some("dev.enzim.Phone1.TextsLater"), "List", &()).await.map_err(later_error)?;
     let list: Vec<(i64, String, String, i64)> = r.body().deserialize().map_err(|e| e.to_string())?;
     Ok(list.into_iter().map(|(id, address, body, at_ms)| LaterText { id, address, body, at_ms }).collect())
 }
 
 pub async fn cancel_scheduled(id: i64) -> Result<(), String> {
     let c = bus().await?;
-    c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.TextsLater"), "Cancel", &(id,)).await.map_err(later_error)?;
+    c.call_method(Some(DEST), PATH, Some("dev.enzim.Phone1.TextsLater"), "Cancel", &(id,)).await.map_err(later_error)?;
     Ok(())
 }
 
 /// No more calls or texts from `number` (Android's blocked numbers)
 pub async fn block(number: String) -> Result<(), String> {
     let c = bus().await?;
-    c.call_method(Some(DEST), PATH, Some("org.enzim.Phone1.Blocking"), "Block", &(number.as_str(),))
+    c.call_method(Some(DEST), PATH, Some("dev.enzim.Phone1.Blocking"), "Block", &(number.as_str(),))
         .await
         .map_err(|e| e.to_string())?;
     Ok(())

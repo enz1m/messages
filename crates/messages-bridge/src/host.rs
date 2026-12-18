@@ -28,7 +28,7 @@ pub async fn private_directory(protocol: &str) -> anyhow::Result<PathBuf> {
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
             });
-        base.join("enz-messages/bridges").join(protocol)
+        base.join("enzim-messages/bridges").join(protocol)
     };
     tokio::fs::create_dir_all(&directory).await?;
     use std::os::unix::fs::PermissionsExt;

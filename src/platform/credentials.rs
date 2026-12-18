@@ -17,7 +17,7 @@ pub struct CredentialRef {
 impl CredentialRef {
     pub fn store_key(self) -> CredentialKey {
         CredentialKey::new(
-            "io.enz.Messages",
+            "dev.enzim.Messages",
             self.account.to_string(),
             format!("access-token-{}", self.key),
         )
@@ -81,7 +81,11 @@ impl CredentialIssue {
 
 /// The key that encrypts a managed Matrix account's SDK store and session.
 fn matrix_store_key(account: Uuid) -> CredentialKey {
-    CredentialKey::new("io.enz.Messages", account.to_string(), "matrix-store-key")
+    CredentialKey::new(
+        "dev.enzim.Messages",
+        account.to_string(),
+        "matrix-store-key",
+    )
 }
 
 pub struct Credentials {

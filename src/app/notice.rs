@@ -1,6 +1,7 @@
 use enzui_iced_widgets::toast::ToastTone;
 
 use super::{App, lifecycle::Session};
+use crate::platform::localization as l10n;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Kind {
@@ -19,14 +20,16 @@ impl Notice {
     pub fn connecting(session: Session) -> Self {
         Self {
             kind: Kind::Connecting(session),
-            text: "Connecting to your account…".into(),
+            text: l10n::text("messages-notice-connecting"),
         }
     }
 
     pub fn sync(session: Session, label: &str) -> Self {
+        let mut args = enzui_iced_core::localization::Arguments::new();
+        args.set("label", label);
         Self {
             kind: Kind::Sync(session),
-            text: format!("{label}: Still trying to reconnect. Messages will retry automatically."),
+            text: l10n::text_with("messages-notice-sync", &args),
         }
     }
     pub fn sync_owner(&self, session: Session) -> bool {

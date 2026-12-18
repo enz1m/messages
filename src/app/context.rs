@@ -7,6 +7,7 @@ use messages_core::Capability;
 use messages_protocols::MessageAction;
 
 use super::{App, ContextTarget, Message};
+use crate::platform::localization::text;
 
 #[derive(Clone, Debug)]
 pub enum Command {
@@ -73,27 +74,29 @@ impl App {
                 let room = self.store.room(key)?;
                 let path = format!("{}:{}", key.account, key.room);
                 let mut entries = vec![
-                    Item::command(Command::Open, "Open conversation").icon("message-circle"),
+                    Item::command(Command::Open, text("messages-context-open"))
+                        .icon("message-circle"),
                     Item::command(
                         Command::Pin,
-                        if room.pinned {
-                            "Unpin"
+                        text(if room.pinned {
+                            "messages-unpin"
                         } else {
-                            "Pin conversation"
-                        },
+                            "messages-context-pin"
+                        }),
                     )
                     .icon("pin"),
                     if room.muted {
-                        Item::command(Command::MuteFor(Some(0)), "Unmute").icon("bell-off")
+                        Item::command(Command::MuteFor(Some(0)), text("messages-unmute-short"))
+                            .icon("bell-off")
                     } else {
                         Item::submenu(
-                            "Mute for…",
+                            text("messages-mute-for"),
                             super::customization::MUTE_DURATIONS
                                 .iter()
-                                .map(|(label, duration)| {
+                                .map(|(label_key, duration)| {
                                     let command = Command::MuteFor(*duration);
                                     let key = command.key();
-                                    Item::command(command, *label).key(key)
+                                    Item::command(command, text(label_key)).key(key)
                                 })
                                 .collect(),
                         )
@@ -103,29 +106,32 @@ impl App {
                     Item::separator(),
                     Item::command(
                         Command::Archive,
-                        if room.archived {
-                            "Move to inbox"
+                        text(if room.archived {
+                            "messages-context-unarchive"
                         } else {
-                            "Archive conversation"
-                        },
+                            "messages-context-archive"
+                        }),
                     )
                     .icon("archive"),
                     Item::separator(),
-                    Item::command(Command::DeleteConversation, "Delete conversation…")
-                        .icon("trash-2")
-                        .enabled(
-                            !self
-                                .store
-                                .outbox
-                                .iter()
-                                .any(|item| &item.request.room == key),
-                        ),
+                    Item::command(
+                        Command::DeleteConversation,
+                        text("messages-context-delete-conversation"),
+                    )
+                    .icon("trash-2")
+                    .enabled(
+                        !self
+                            .store
+                            .outbox
+                            .iter()
+                            .any(|item| &item.request.room == key),
+                    ),
                 ];
                 if self.store.capabilities(key).supports(Capability::Threads) {
-                    let label = "New thread…";
                     entries.insert(
                         1,
-                        Item::command(Command::Thread, label).icon("messages-square"),
+                        Item::command(Command::Thread, text("messages-context-new-thread"))
+                            .icon("messages-square"),
                     );
                 }
                 (
@@ -140,21 +146,35 @@ impl App {
                         .find(|message| &message.id == id && !message.deleted)
                 })?;
                 let caps = self.store.capabilities(key);
-                let mut entries = vec![Item::command(Command::Copy, "Copy text").icon("copy")];
+                let mut entries =
+                    vec![Item::command(Command::Copy, text("messages-context-copy")).icon("copy")];
                 if caps.supports(Capability::Reply) {
-                    entries.push(Item::command(Command::Reply, "Reply").icon("reply"));
+                    entries.push(
+                        Item::command(Command::Reply, text("messages-context-reply")).icon("reply"),
+                    );
                 }
                 if message.own && caps.supports(Capability::EditOwn) {
-                    entries.push(Item::command(Command::Edit, "Edit message").icon("pencil"));
+                    entries.push(
+                        Item::command(Command::Edit, text("messages-context-edit")).icon("pencil"),
+                    );
                 }
                 if message.own && caps.supports(Capability::DeleteOwn) {
-                    entries.push(Item::command(Command::Delete, "Delete message").icon("trash-2"));
+                    entries.push(
+                        Item::command(Command::Delete, text("messages-delete-message"))
+                            .icon("trash-2"),
+                    );
                 }
-                entries.push(Item::command(Command::Select, "Select message").icon("circle-check"));
+                entries.push(
+                    Item::command(Command::Select, text("messages-select-message"))
+                        .icon("circle-check"),
+                );
                 if let (Some(_), messages_core::Delivery::Failed(_)) =
                     (message.transaction, &message.delivery)
                 {
-                    entries.push(Item::command(Command::Retry, "Retry sending").icon("refresh-cw"));
+                    entries.push(
+                        Item::command(Command::Retry, text("messages-context-retry"))
+                            .icon("refresh-cw"),
+                    );
                 }
                 (
                     entries,

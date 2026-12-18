@@ -16,9 +16,9 @@ fn main() -> iced::Result {
         use std::hash::{Hash, Hasher};
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         path.hash(&mut hash);
-        format!("io.enz.Messages.Sandbox.s{:x}", hash.finish())
+        format!("dev.enzim.Messages.Sandbox.s{:x}", hash.finish())
     } else {
-        "io.enz.Messages".to_owned()
+        "dev.enzim.Messages".to_owned()
     };
     settings = enzui_iced_widgets::app_shell::DesktopApplicationIdentity::new(app_id.clone())
         .expect("valid Messages application identity")
@@ -68,7 +68,7 @@ fn main() -> iced::Result {
             app::App::update,
             view::root,
         )
-        .title("Messages")
+        .title(|_: &_| platform::localization::text("messages-messages"))
         .theme(app::App::theme)
         .subscription(app::App::subscription)
         .window(settings),

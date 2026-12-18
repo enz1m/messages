@@ -1,5 +1,5 @@
 {
-  "app-id": "io.enz.Messages",
+  "app-id": "dev.enzim.Messages",
   "branch": "stable",
   "runtime": "org.gnome.Platform",
   "runtime-version": "51",
@@ -7,9 +7,10 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "enz-messages",
+  "command": "enzim-messages",
   "finish-args": [
     "--socket=wayland",
+    "--talk-name=org.a11y.Bus",
     "--device=dri",
     "--share=network",
     "--socket=pulseaudio",
@@ -24,16 +25,16 @@
       "name": "messages",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enz-messages",
-        "install -Dm755 target/release/enz-messages /app/bin/enz-messages",
-        "install -Dm644 assets/io.enz.Messages.desktop /app/share/applications/io.enz.Messages.desktop",
-        "install -Dm644 packaging/flatpak/io.enz.Messages.metainfo.xml /app/share/metainfo/io.enz.Messages.metainfo.xml",
-        "install -Dm644 assets/io.enz.Messages.svg /app/share/icons/hicolor/scalable/apps/io.enz.Messages.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.enz.Messages/LICENSE",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-messages",
+        "install -Dm755 target/release/enzim-messages /app/bin/enzim-messages",
+        "install -Dm644 assets/dev.enzim.Messages.desktop /app/share/applications/dev.enzim.Messages.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.Messages.metainfo.xml /app/share/metainfo/dev.enzim.Messages.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.Messages.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Messages.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.Messages/LICENSE",
         "AWS_LC_SYS_CMAKE_BUILDER=1 cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --manifest-path crates/messages-bridge/Cargo.toml --target-dir target --features matrix,whatsapp --bins",
         "install -Dm755 target/release/messages-matrix /app/bin/messages-matrix",
         "install -Dm755 target/release/messages-whatsapp /app/bin/messages-whatsapp",
-        "if [ -f signal-runtime/signal-cli ]; then echo \"1bba70955366b675454010468ab10f1f68bad0ea426d44e20868116ab13c604c  signal-runtime/signal-cli\" | sha256sum -c - && install -Dm755 signal-runtime/signal-cli /app/bin/signal-cli && install -Dm644 signal-runtime/signal-cli-source.tar.gz /app/share/licenses/io.enz.Messages/signal-cli/source.tar.gz && tar -xOf signal-runtime/signal-cli-source.tar.gz signal-cli-0.14.9/LICENSE > /app/share/licenses/io.enz.Messages/signal-cli/LICENSE; fi"
+        "if [ -f signal-runtime/signal-cli ]; then echo \"1bba70955366b675454010468ab10f1f68bad0ea426d44e20868116ab13c604c  signal-runtime/signal-cli\" | sha256sum -c - && install -Dm755 signal-runtime/signal-cli /app/bin/signal-cli && install -Dm644 signal-runtime/signal-cli-source.tar.gz /app/share/licenses/dev.enzim.Messages/signal-cli/source.tar.gz && tar -xOf signal-runtime/signal-cli-source.tar.gz signal-cli-0.14.9/LICENSE > /app/share/licenses/dev.enzim.Messages/signal-cli/LICENSE; fi"
       ],
       "sources": [
         {
@@ -44,8 +45,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/messages/releases/download/v0.1.8/messages-cargo-vendor-0.1.8.tar.xz",
-          "sha256": "ab65026502137da4a085337daf6a908842e3490060168b0c49bf9480ca5587e3",
+          "url": "https://github.com/enz1m/messages/releases/download/v0.1.15/messages-cargo-vendor-0.1.15.tar.xz",
+          "sha256": "6fdf0fadc1c20726bcd622fc1601ad2f1312db89171a71fed8c378d2e5146108",
           "strip-components": 1
         },
         {

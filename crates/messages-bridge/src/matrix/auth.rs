@@ -48,7 +48,7 @@ impl SessionFile {
                 path: directory.join(SEALED_SESSION),
                 seal: Some(
                     sha2::Sha256::new()
-                        .chain_update(b"io.enz.Messages matrix session\0")
+                        .chain_update(b"dev.enzim.Messages matrix session\0")
                         .chain_update(key.as_bytes())
                         .finalize()
                         .into(),

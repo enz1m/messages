@@ -1,27 +1,222 @@
-use enzui_iced_core::localization::{CatalogBuilder, Localizer, preferred_locales};
+use std::sync::LazyLock;
 
-pub fn localizer() -> Localizer {
+use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike, Utc};
+use enzui_iced_core::civil_date::Date;
+use enzui_iced_core::localization::{
+    Arguments, Catalog, CatalogBuilder, DateStyle, Decimal, LocaleCategory, Localizer,
+    category_locale_from_env, preferred_locales,
+};
+use enzui_iced_core::time_of_day::TimeOfDay;
+use messages_core::{ConnectionState, Conversation, Delivery, Encryption};
+use messages_protocols::calls::CallPhase;
+
+const BUNDLED: [(&str, &str); 11] = [
+    ("en-US", include_str!("../../assets/locales/en-US.ftl")),
+    ("ar", include_str!("../../assets/locales/ar.ftl")),
+    ("de", include_str!("../../assets/locales/de.ftl")),
+    ("es", include_str!("../../assets/locales/es.ftl")),
+    ("fr", include_str!("../../assets/locales/fr.ftl")),
+    ("hu", include_str!("../../assets/locales/hu.ftl")),
+    ("it", include_str!("../../assets/locales/it.ftl")),
+    ("nl", include_str!("../../assets/locales/nl.ftl")),
+    ("pl", include_str!("../../assets/locales/pl.ftl")),
+    ("pt-BR", include_str!("../../assets/locales/pt-BR.ftl")),
+    ("sv", include_str!("../../assets/locales/sv.ftl")),
+];
+
+static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
     let mut catalog = CatalogBuilder::new();
-    for (locale, resource) in [
-        ("en-US", include_str!("../../assets/locales/en-US.ftl")),
-        ("ar", include_str!("../../assets/locales/ar.ftl")),
-        ("de", include_str!("../../assets/locales/de.ftl")),
-        ("es", include_str!("../../assets/locales/es.ftl")),
-        ("fr", include_str!("../../assets/locales/fr.ftl")),
-        ("hu", include_str!("../../assets/locales/hu.ftl")),
-        ("it", include_str!("../../assets/locales/it.ftl")),
-        ("nl", include_str!("../../assets/locales/nl.ftl")),
-        ("pl", include_str!("../../assets/locales/pl.ftl")),
-        ("pt-BR", include_str!("../../assets/locales/pt-BR.ftl")),
-        ("sv", include_str!("../../assets/locales/sv.ftl")),
-    ] {
+    for (locale, resource) in BUNDLED {
         catalog
             .add_resource(locale, resource)
             .expect("valid bundled Messages catalog");
     }
-    Localizer::new(
-        catalog.build(),
+    catalog.build()
+});
+
+pub fn localizer() -> Localizer {
+    let localizer = Localizer::new(
+        CATALOG.clone(),
         preferred_locales(),
         "en-US".parse().expect("valid fallback locale"),
-    )
+    );
+    for category in LocaleCategory::ALL {
+        let locale = category_locale_from_env(category, |key| std::env::var(key).ok());
+        let _ = localizer.set_category_locale(category, locale);
+    }
+    localizer
+}
+
+pub fn current() -> Localizer {
+    enzui_iced_core::localization::scoped().unwrap_or_else(localizer)
+}
+
+pub fn text(key: &str) -> String {
+    current().text(key)
+}
+
+pub fn text_with(key: &str, arguments: &Arguments<'_>) -> String {
+    current().text_with(key, arguments)
+}
+
+pub fn format_number(value: impl ToString) -> String {
+    let raw = value.to_string();
+    format_decimal_str(&raw)
+}
+
+pub fn format_decimal_str(raw: &str) -> String {
+    raw.parse::<Decimal>()
+        .ok()
+        .and_then(|decimal| {
+            current()
+                .locale_for(LocaleCategory::Numeric)
+                .format_decimal(&decimal)
+                .ok()
+        })
+        .unwrap_or_else(|| raw.to_owned())
+}
+
+pub fn format_file_size(bytes: u64) -> String {
+    let (key, raw) = if bytes >= 1024 * 1024 {
+        (
+            "messages-size-mb",
+            format!("{:.1}", bytes as f64 / (1024.0 * 1024.0)),
+        )
+    } else if bytes >= 1024 {
+        ("messages-size-kb", format!("{:.0}", bytes as f64 / 1024.0))
+    } else {
+        ("messages-size-bytes", bytes.to_string())
+    };
+    let mut args = Arguments::new();
+    args.set("size", format_decimal_str(&raw));
+    text_with(key, &args)
+}
+
+/// Decimal units for shared-file listings, rounding kilobytes up as before localization.
+pub fn format_shared_file_size(bytes: u64) -> String {
+    let (key, raw) = if bytes >= 1_000_000 {
+        (
+            "messages-size-mb",
+            format!("{:.1}", bytes as f64 / 1_000_000.0),
+        )
+    } else {
+        ("messages-size-kb", bytes.div_ceil(1000).to_string())
+    };
+    let mut args = Arguments::new();
+    args.set("size", format_decimal_str(&raw));
+    text_with(key, &args)
+}
+
+pub fn format_time(timestamp: DateTime<Utc>) -> String {
+    let local = timestamp.with_timezone(&Local);
+    format_wall_time(local.hour(), local.minute())
+}
+
+pub fn format_wall_time(hour: u32, minute: u32) -> String {
+    TimeOfDay::new(hour, minute, 0)
+        .and_then(|time| {
+            current()
+                .locale_for(LocaleCategory::Time)
+                .format_time(time, false)
+                .ok()
+        })
+        .unwrap_or_else(|| format!("{hour:02}:{minute:02}"))
+}
+
+pub fn format_date_heading(date: NaiveDate, today: NaiveDate) -> String {
+    if date == today {
+        return text("messages-today");
+    }
+    if Some(date) == today.pred_opt() {
+        return text("messages-yesterday");
+    }
+    Date::new(date.year(), date.month(), date.day())
+        .and_then(|civil| {
+            current()
+                .locale_for(LocaleCategory::Time)
+                .format_date(civil, DateStyle::Full)
+                .ok()
+        })
+        .unwrap_or_else(|| date.format("%Y-%m-%d").to_string())
+}
+
+pub fn delivery_label(delivery: &Delivery, group_room: bool) -> Option<String> {
+    let key = match delivery {
+        Delivery::Received => return None,
+        Delivery::Queued => "messages-delivery-queued",
+        Delivery::Sending => "messages-delivery-sending",
+        Delivery::Sent => "messages-delivery-sent",
+        Delivery::Delivered if group_room => "messages-delivery-delivered-member",
+        Delivery::Delivered => "messages-delivery-delivered",
+        Delivery::Read if group_room => "messages-delivery-read-member",
+        Delivery::Read => "messages-delivery-read",
+        Delivery::Failed(_) => "messages-delivery-failed",
+        Delivery::Uncertain => "messages-delivery-uncertain",
+    };
+    Some(text(key))
+}
+
+pub fn connection_label(state: &ConnectionState) -> String {
+    text(match state {
+        ConnectionState::Demo => "messages-connection-demo",
+        ConnectionState::Disconnected => "messages-connection-offline",
+        ConnectionState::Connecting => "messages-connection-connecting",
+        ConnectionState::Online => "messages-connection-online",
+        ConnectionState::NeedsAuthentication(_) => "messages-connection-auth",
+        ConnectionState::Failed(_) => "messages-connection-failed",
+    })
+}
+
+pub fn encryption_label(encryption: Encryption) -> String {
+    text(match encryption {
+        Encryption::EndToEnd => "messages-encryption-e2e",
+        Encryption::Transport => "messages-encryption-transport",
+        Encryption::Unavailable => "messages-encryption-unavailable",
+        Encryption::Sample => "messages-encryption-sample",
+    })
+}
+
+pub fn call_phase_label(phase: CallPhase) -> String {
+    text(match phase {
+        CallPhase::Incoming => "messages-call-incoming",
+        CallPhase::Calling => "messages-call-calling",
+        CallPhase::Connecting => "messages-call-connecting",
+        CallPhase::Connected => "messages-call-connected",
+        CallPhase::Ended => "messages-call-ended",
+        CallPhase::Failed => "messages-call-failed",
+    })
+}
+
+pub fn room_preview(room: &Conversation) -> String {
+    if let Some(message) = room.readable_messages().next_back() {
+        if message.deleted {
+            text("messages-message-deleted")
+        } else if message.body.trim().is_empty() {
+            message
+                .attachments
+                .first()
+                .map(|file| file.name.clone())
+                .unwrap_or_else(|| message.body.clone())
+        } else {
+            message.body.clone()
+        }
+    } else if room.has_locked_history() {
+        text("messages-encrypted-history-preview")
+    } else {
+        text("messages-no-messages-yet")
+    }
+}
+
+pub fn typing_label(names: &[&str]) -> String {
+    let mut args = Arguments::new();
+    args.set("count", names.len() as u64);
+    args.set("names", names.join(", "));
+    text_with("messages-typing", &args)
+}
+
+pub fn selected_count_label(count: usize) -> String {
+    let mut args = Arguments::new();
+    args.set("count", count as u64);
+    args.set("formatted", format_number(count));
+    text_with("messages-selected-count", &args)
 }

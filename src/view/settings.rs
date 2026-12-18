@@ -19,7 +19,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
                     ]
                     .spacing(2)
                     .width(Length::Fill),
-                    hint(account.connection.label()),
+                    hint(l10n::connection_label(&account.connection)),
                     enzui_iced_widgets::icon::enz_icon("navigation.forward")
                         .size(16.0)
                         .into_element()
@@ -49,56 +49,76 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     }
     if !app.credential_failed.is_empty() {
         accounts = accounts.push(
-            enz_button("Retry keyring cleanup", Message::RetryCredentials)
-                .id(WidgetId::new("messages-settings-keyring-retry"))
-                .kind(ButtonKind::Secondary),
+            enz_button(
+                text("messages-retry-keyring-cleanup"),
+                Message::RetryCredentials,
+            )
+            .id(WidgetId::new("messages-settings-keyring-retry"))
+            .kind(ButtonKind::Secondary),
         );
     }
-    let theme = match app.dark_override {
-        Some(true) => "Dark",
-        Some(false) => "Light",
-        None => "Follow system",
+    let theme_options = [
+        ("messages-theme-system", None),
+        ("messages-theme-light", Some(false)),
+        ("messages-theme-dark", Some(true)),
+    ];
+    let theme = text(match app.dark_override {
+        Some(true) => "messages-theme-dark",
+        Some(false) => "messages-theme-light",
+        None => "messages-theme-system",
+    });
+    let format_px = |n: u8| {
+        let mut args = enzui_iced_core::localization::Arguments::new();
+        args.set("size", l10n::format_number(n));
+        l10n::text_with("messages-px", &args)
     };
-    let size = format!("{} px", app.preferences.text_size);
-    let rounding = if app.preferences.bubble_radius <= 6.0 {
-        "Subtle"
+    let size = format_px(app.preferences.text_size);
+    let corner_options = [
+        ("messages-corners-subtle", 6.0_f32),
+        ("messages-corners-rounded", 10.0_f32),
+        ("messages-corners-soft", 18.0_f32),
+    ];
+    let rounding = text(if app.preferences.bubble_radius <= 6.0 {
+        "messages-corners-subtle"
     } else if app.preferences.bubble_radius >= 16.0 {
-        "Soft"
+        "messages-corners-soft"
     } else {
-        "Rounded"
-    };
+        "messages-corners-rounded"
+    });
     let appearance = column![
         enz_text(text("messages-appearance")).size(TextSize::Headline),
         enz_combo_box(
             text("messages-theme"),
-            vec!["Follow system".into(), "Light".into(), "Dark".into()],
-            Some(theme.into()),
-            |value| Message::SetTheme(match value.as_str() {
-                "Dark" => Some(true),
-                "Light" => Some(false),
-                _ => None,
-            })
-        ),
+            theme_options.iter().map(|(key, _)| text(key)).collect(),
+            Some(theme),
+            |_| Message::SetTheme(None),
+        )
+        .on_select_index(move |index| {
+            Message::SetTheme(theme_options.get(index).and_then(|(_, value)| *value))
+        }),
         enz_combo_box(
             text("messages-text-size"),
-            (11..=22).map(|n| format!("{n} px")).collect(),
+            (11u8..=22).map(format_px).collect(),
             Some(size),
-            |value| Message::Preference(Preference::TextSize(
-                value.trim_end_matches(" px").parse().unwrap_or(13)
-            ))
-        ),
+            |_| Message::Preference(Preference::TextSize(13)),
+        )
+        .on_select_index(|index| Message::Preference(Preference::TextSize(11 + index as u8))),
         bubble_colors(app, BubbleSide::Sent),
         bubble_colors(app, BubbleSide::Received),
         enz_combo_box(
             text("messages-corners"),
-            vec!["Subtle".into(), "Rounded".into(), "Soft".into()],
-            Some(rounding.into()),
-            |value| Message::Preference(Preference::BubbleRadius(match value.as_str() {
-                "Subtle" => 6.0,
-                "Soft" => 18.0,
-                _ => 10.0,
-            }))
-        ),
+            corner_options.iter().map(|(key, _)| text(key)).collect(),
+            Some(rounding),
+            |_| Message::Preference(Preference::BubbleRadius(10.0)),
+        )
+        .on_select_index(move |index| {
+            Message::Preference(Preference::BubbleRadius(
+                corner_options
+                    .get(index)
+                    .map(|(_, radius)| *radius)
+                    .unwrap_or(10.0),
+            ))
+        }),
         switch_row(
             app.preferences.group_messages,
             text("messages-group-times"),
@@ -109,8 +129,9 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
     .spacing(14);
     let privacy = column![
         enz_text(text("messages-privacy")).size(TextSize::Headline),
-        hint("Read receipts and typing indicators are configured separately for each account in Accounts."),
-    ].spacing(16);
+        hint(text("messages-privacy-hint")),
+    ]
+    .spacing(16);
     let connected = app
         .notifications
         .as_ref()
@@ -194,14 +215,17 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             notifications,
         )
         .page(
-            enzui_iced_widgets::settings_dialog::SettingsPage::new("privacy", "Privacy")
-                .icon("shield"),
+            enzui_iced_widgets::settings_dialog::SettingsPage::new(
+                "privacy",
+                text("messages-privacy-page"),
+            )
+            .icon("shield"),
             privacy,
         )
         .page(
             enzui_iced_widgets::settings_dialog::SettingsPage::new(
                 "shortcuts",
-                "Keyboard shortcuts",
+                text("messages-shortcuts"),
             )
             .icon("keyboard"),
             enzui_iced_widgets::editable_shortcuts::enz_editable_shortcuts(
@@ -217,8 +241,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             .into_element(),
         )
         .page(
-            enzui_iced_widgets::settings_dialog::SettingsPage::new("devices", "Devices")
-                .icon("camera"),
+            enzui_iced_widgets::settings_dialog::SettingsPage::new(
+                "devices",
+                text("messages-devices"),
+            )
+            .icon("camera"),
             super::devices::view(app),
         )
         .selected(&app.settings_page)
@@ -254,11 +281,11 @@ fn switch_row<'a>(
 fn bubble_preview(app: &App) -> Element<'_, Message> {
     use enzui_iced_widgets::chat_bubble::{ChatRole, enz_chat_bubble};
     column![
-        enz_text("Preview").size(TextSize::Body),
-        enz_chat_bubble("Got it. See you soon.", ChatRole::Assistant)
+        enz_text(text("messages-preview")).size(TextSize::Body),
+        enz_chat_bubble(text("messages-preview-received"), ChatRole::Assistant)
             .tokens(super::conversation::bubble_tokens(app))
             .into_element(),
-        enz_chat_bubble("A little more you.", ChatRole::User)
+        enz_chat_bubble(text("messages-preview-sent"), ChatRole::User)
             .tokens(super::conversation::bubble_tokens(app))
             .into_element(),
     ]
@@ -268,7 +295,7 @@ fn bubble_preview(app: &App) -> Element<'_, Message> {
 
 pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
     let Some(account) = app.store.accounts.iter().find(|a| a.id == id) else {
-        return hint("This account has been removed.");
+        return hint(text("messages-account-removed"));
     };
     let prefs = app.preferences.account(id);
     let mut body = column![
@@ -277,7 +304,7 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
             column![
                 enz_text(&account.label).size(TextSize::Headline),
                 hint(&account.user_id),
-                hint(account.connection.label())
+                hint(l10n::connection_label(&account.connection))
             ]
             .spacing(3)
         ]
@@ -285,7 +312,7 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
         .align_y(iced::Alignment::Center),
         switch_row(
             prefs.notifications,
-            "Notifications for this account",
+            text("messages-account-notifications"),
             move |value| Message::Preference(Preference::AccountNotifications(id, value))
         ),
     ]
@@ -296,7 +323,7 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
     {
         body = body.push(switch_row(
             prefs.read_receipts,
-            "Send read receipts",
+            text("messages-send-read-receipts"),
             move |value| Message::Preference(Preference::AccountRead(id, value)),
         ));
     }
@@ -306,7 +333,7 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
     {
         body = body.push(switch_row(
             prefs.typing_indicators,
-            "Share typing indicators",
+            text("messages-share-typing"),
             move |value| Message::Preference(Preference::AccountTyping(id, value)),
         ));
     }
@@ -316,19 +343,22 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
         .is_some_and(|adapter| adapter.supports_encryption_recovery())
     {
         body = body.push(
-            enz_button("Restore encryption keys", Message::MatrixRecovery(id))
-                .id(WidgetId::from(format!("messages-account-{id}-keys")))
-                .kind(ButtonKind::Secondary)
-                .icon("shield"),
+            enz_button(
+                text("messages-restore-encryption-keys"),
+                Message::MatrixRecovery(id),
+            )
+            .id(WidgetId::from(format!("messages-account-{id}-keys")))
+            .kind(ButtonKind::Secondary)
+            .icon("shield"),
         );
     }
     body.push(
         row![
-            enz_button("Reconnect", Message::Reconnect(id))
+            enz_button(text("messages-reconnect"), Message::Reconnect(id))
                 .id(WidgetId::from(format!("messages-account-{id}-reconnect")))
                 .kind(ButtonKind::Secondary)
                 .size(ButtonSize::Sm),
-            enz_button("Sign in", Message::LoginLoad(id))
+            enz_button(text("messages-sign-in"), Message::LoginLoad(id))
                 .id(WidgetId::from(format!("messages-account-{id}-login")))
                 .kind(ButtonKind::Quiet)
                 .size(ButtonSize::Sm)
@@ -336,37 +366,46 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
             Space::new().width(Length::Fill),
             enz_toolbar_icon("trash-2", Message::Open(Dialog::RemoveAccount(id)))
                 .id(WidgetId::from(format!("messages-account-{id}-remove")))
-                .aria_label("Remove account")
-                .tooltip("Remove account")
+                .aria_label(text("messages-remove-account"))
+                .tooltip(text("messages-remove-account"))
         ]
         .spacing(8),
     )
     .push(
-        enz_button("Back to settings", Message::Open(Dialog::Settings))
-            .id(WidgetId::from(format!("messages-account-{id}-back")))
-            .kind(ButtonKind::Quiet)
-            .icon("navigation.back")
-            .size(ButtonSize::Sm),
+        enz_button(
+            text("messages-back-to-settings"),
+            Message::Open(Dialog::Settings),
+        )
+        .id(WidgetId::from(format!("messages-account-{id}-back")))
+        .kind(ButtonKind::Quiet)
+        .icon("navigation.back")
+        .size(ButtonSize::Sm),
     )
     .into()
 }
 
 fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
     use enzui_iced_widgets::color_picker::{Hsva, enz_color_picker};
-    let (label, id, selected, default) = match side {
+    let (label_key, custom_key, id, selected, default_id, default_key) = match side {
         BubbleSide::Sent => (
-            "Sent bubble color",
+            "messages-sent-bubble-color",
+            "messages-custom-sent-bubble-color",
             "sent",
             &app.preferences.bubble_color,
             "System accent",
+            "messages-color-system-accent",
         ),
         BubbleSide::Received => (
-            "Received bubble color",
+            "messages-received-bubble-color",
+            "messages-custom-received-bubble-color",
             "received",
             &app.preferences.received_bubble_color,
             "System surface",
+            "messages-color-system-surface",
         ),
     };
+    let label = text(label_key);
+    let custom_label = text(custom_key);
     let preference = move |color| {
         Message::Preference(match side {
             BubbleSide::Sent => Preference::BubbleColor(color),
@@ -374,7 +413,13 @@ fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
         })
     };
     let mut colors = row![].spacing(10).align_y(iced::Alignment::Center);
-    for name in [default, "Ocean", "Forest", "Plum", "Neutral"] {
+    for (name, color_key) in [
+        (default_id, default_key),
+        ("Ocean", "messages-color-ocean"),
+        ("Forest", "messages-color-forest"),
+        ("Plum", "messages-color-plum"),
+        ("Neutral", "messages-color-neutral"),
+    ] {
         colors = colors.push(
             enzui_iced_widgets::color_swatch::enz_color_swatch(
                 super::conversation::bubble_fill(app, name),
@@ -382,7 +427,7 @@ fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
             )
             .size(30.0)
             .radius(15.0)
-            .aria_label(format!("{label}: {name}"))
+            .aria_label(format!("{label}: {}", text(color_key)))
             .id_prefix(format!("messages-bubble-{id}-{name}"))
             .selected(selected == name)
             .into_element(),
@@ -398,7 +443,6 @@ fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
     ] {
         spectrum = spectrum.add_stop(position, color);
     }
-    let custom_label = format!("Custom {}", label.to_lowercase());
     colors = colors.push(
         enzui_iced_widgets::focus_button::focus_button(
             container(
@@ -418,7 +462,7 @@ fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
         .content_align_y(iced::Alignment::Center)
         .semantics(
             enzui_iced_core::semantics::Semantics::new(enzui_iced_core::semantics::Role::Button)
-                .label(custom_label),
+                .label(custom_label.clone()),
         )
         .style_focus(move |theme: &iced::Theme, status| {
             let focus = matches!(
@@ -456,7 +500,7 @@ fn bubble_colors(app: &App, side: BubbleSide) -> Element<'_, Message> {
                 Hsva::from_color(super::conversation::bubble_fill(app, selected)),
                 move |value| preference(value.to_hex()),
             )
-            .label(format!("Custom {}", label.to_lowercase()))
+            .label(custom_label)
             .id_prefix(format!("messages-bubble-picker-{id}"))
             .plane_height(130.0)
             .into_element(),

@@ -126,7 +126,7 @@ impl State {
             }
         }
         .icon(native::NotificationIcon::Themed(vec![
-            "io.enz.Messages".into(),
+            "dev.enzim.Messages".into(),
         ]));
         match self.native.send(payload) {
             Ok(receipt) => {
@@ -148,7 +148,7 @@ impl Client {
     }
 
     fn with_address(address: Option<String>) -> Result<Arc<Self>, String> {
-        let app = AppId::new("io.enz.Messages").expect("application identity");
+        let app = AppId::new("dev.enzim.Messages").expect("application identity");
         let backend = FreedesktopNotificationBackend::with_address(app.clone(), address)
             .map_err(|error| error.to_string())?;
         Ok(Arc::new(Self(Mutex::new(State {
