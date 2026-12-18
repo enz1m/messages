@@ -4,6 +4,8 @@ A native messaging application for Signal, Matrix and WhatsApp, built with
 [enzUI](https://github.com/enz1m/enzui). Keep conversations, drafts, credentials
 and attachments separate for each account.
 
+[Messages on enzim.dev](https://enzim.dev/apps/messages)
+
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Messages — Default · Conversations"></a><br><sub>Default · Conversations</sub></td>
