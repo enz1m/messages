@@ -1029,9 +1029,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "enzim-phone"
+name = "enzimos-phone"
 version = "1.9.0"
-source = "git+https://github.com/enz1m/enzimos-mobile-shell.git?rev=9331a9fd5887fdeffc660993aa5792dd2d471b79#9331a9fd5887fdeffc660993aa5792dd2d471b79"
+source = "git+https://github.com/enz1m/enzimos-mobile-shell.git?rev=3f47819f2065d1f8403219a6a24caccf39d7affd#3f47819f2065d1f8403219a6a24caccf39d7affd"
 dependencies = [
  "serde",
  "serde_json",
@@ -2795,7 +2795,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "chrono",
- "enzim-phone",
+ "enzimos-phone",
  "futures-util",
  "messages-core",
  "messages-media",

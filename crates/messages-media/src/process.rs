@@ -168,9 +168,9 @@ pub fn decode_video() -> Result<Child, String> {
     let mobile = option_env!("ENZ_MOBILE_BUILD").is_some();
     let mut cmd = if mobile {
         let mut launcher = Command::new(if std::path::Path::new("/.flatpak-info").exists() {
-            "/app/bin/enzui-confine"
+            "/app/bin/enzimos-confine"
         } else {
-            "/usr/local/bin/enzui-confine"
+            "/usr/local/bin/enzimos-confine"
         });
         launcher
             .env_clear()

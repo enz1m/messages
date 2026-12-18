@@ -1,5 +1,5 @@
 //! SMS: texts from the phone's own number, through enzim phone services (`dev.enzim.Phone1`,
-//! enzim-phoned on the session bus, which asks the user once before an app may read texts).
+//! enzimos-phoned on the session bus, which asks the user once before an app may read texts).
 //!
 //! One conversation per number; contact names come from the phone's contacts. Sending uses the
 //! phone's default SIM for texts. SMS has no edits, reactions, typing or read receipts to send: a
@@ -10,7 +10,7 @@ use crate::adapter::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use enzim_phone::{ContactsProxy, DEFAULT_SIM, MessagesProxy, TextMessage};
+use enzimos_phone::{ContactsProxy, DEFAULT_SIM, MessagesProxy, TextMessage};
 use messages_core::{
     Capabilities, Capability, ChatMessage, Conversation, Delivery, Encryption, RoomKey, RoomKind,
     SendRequest,
@@ -386,7 +386,7 @@ async fn bus() -> Result<zbus::Connection, String> {
 /// The SIMs in the phone
 pub async fn sims() -> Result<Vec<SimCard>, String> {
     let c = bus().await?;
-    let p = enzim_phone::SimsProxy::new(&c).await.map_err(|e| e.to_string())?;
+    let p = enzimos_phone::SimsProxy::new(&c).await.map_err(|e| e.to_string())?;
     Ok(p.list()
         .await
         .map_err(|e| e.to_string())?
