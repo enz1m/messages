@@ -10,26 +10,16 @@ use enzui_iced_core::time_of_day::TimeOfDay;
 use messages_core::{ConnectionState, Conversation, Delivery, Encryption};
 use messages_protocols::calls::CallPhase;
 
-const BUNDLED: [(&str, &str); 11] = [
-    ("en-US", include_str!("../../assets/locales/en-US.ftl")),
-    ("ar", include_str!("../../assets/locales/ar.ftl")),
-    ("de", include_str!("../../assets/locales/de.ftl")),
-    ("es", include_str!("../../assets/locales/es.ftl")),
-    ("fr", include_str!("../../assets/locales/fr.ftl")),
-    ("hu", include_str!("../../assets/locales/hu.ftl")),
-    ("it", include_str!("../../assets/locales/it.ftl")),
-    ("nl", include_str!("../../assets/locales/nl.ftl")),
-    ("pl", include_str!("../../assets/locales/pl.ftl")),
-    ("pt-BR", include_str!("../../assets/locales/pt-BR.ftl")),
-    ("sv", include_str!("../../assets/locales/sv.ftl")),
-];
+include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
     let mut catalog = CatalogBuilder::new();
     for (locale, resource) in BUNDLED {
-        catalog
-            .add_resource(locale, resource)
-            .expect("valid bundled Messages catalog");
+        if locale == "en-US" {
+            catalog.add_resource(locale, resource).expect("valid English catalog");
+        } else if let Err(error) = catalog.add_resource(locale, resource) {
+            eprintln!("warning: skipping invalid locale {locale:?}: {error}");
+        }
     }
     catalog.build()
 });

@@ -345,3 +345,6 @@ messages-credential-saved = Access token saved in the system keyring.
 messages-notice-theme-unavailable = The application theme location is unavailable.
 messages-notice-theme-save-failed = The application theme could not be saved.
 messages-notice-copy-failed = Could not copy the message: { $error }
+
+messages-chooser-attach-files = Attach files
+messages-chooser-save-attachment = Save attachment
