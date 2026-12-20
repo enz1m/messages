@@ -265,6 +265,9 @@ impl App {
                 self.account_filter = id;
                 self.show_detail = false;
             }
+            Message::AboutLink(link) => {
+                link.open();
+            }
             Message::SettingsPage(page) => {
                 self.shortcut_armed = None;
                 self.settings_page = page;

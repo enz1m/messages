@@ -248,6 +248,10 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
             .icon("camera"),
             super::devices::view(app),
         )
+        .page_lazy(
+            enzui_iced_widgets::about_dialog::about_page().icon("info"),
+            || crate::about::INFO.page(Message::AboutLink),
+        )
         .selected(&app.settings_page)
         .stacked_navigation(app.settings_drilled_in, Message::SettingsOverview)
         .on_select(Message::SettingsPage)

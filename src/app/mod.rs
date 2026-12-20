@@ -111,6 +111,7 @@ pub enum AccountField {
 
 #[derive(Clone, Debug)]
 pub enum Message {
+    AboutLink(enzui_iced_widgets::about_dialog::AboutLink),
     WorkCompleted(jobs::Completion, Box<Message>),
     WorkChanged,
     LifecycleWindow(

@@ -1,3 +1,4 @@
+mod about;
 mod app;
 mod persistence;
 mod platform;
