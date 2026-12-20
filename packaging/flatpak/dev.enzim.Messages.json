@@ -15,6 +15,8 @@
     "--share=network",
     "--socket=pulseaudio",
     "--talk-name=org.freedesktop.secrets",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Messages.credential.json:ro",
     "--talk-name=org.freedesktop.Notifications"
   ],
   "build-options": {
@@ -25,8 +27,10 @@
       "name": "messages",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-messages",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-messages",
         "install -Dm755 target/release/enzim-messages /app/bin/enzim-messages",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-messages --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Messages.json",
         "install -Dm644 assets/dev.enzim.Messages.desktop /app/share/applications/dev.enzim.Messages.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Messages.metainfo.xml /app/share/metainfo/dev.enzim.Messages.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Messages.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Messages.svg",

@@ -112,6 +112,8 @@ pub enum AccountField {
 #[derive(Clone, Debug)]
 pub enum Message {
     AboutLink(enzui_iced_widgets::about_dialog::AboutLink),
+    #[cfg(feature = "center")]
+    Center(enzui_iced_agent::center::ConnectorEvent),
     WorkCompleted(jobs::Completion, Box<Message>),
     WorkChanged,
     LifecycleWindow(
@@ -409,6 +411,10 @@ pub struct App {
     pub boot_nonce: Uuid,
     pub overflow_open: bool,
     pub sidebar_overflow_open: bool,
+    #[cfg(feature = "center")]
+    pub(crate) center: Option<enzui_iced_agent::center::CenterHost<crate::center::CenterCall>>,
+    #[cfg(feature = "center")]
+    pub(crate) center_present_requested: bool,
     pub notice: Option<notice::Notice>,
     pub notice_toasts: enzui_iced_widgets::toast_host::ToastHost,
     pub notice_toast: Option<(enzui_iced_widgets::toast_host::ToastId, notice::Notice)>,
@@ -575,6 +581,10 @@ impl App {
             boot_nonce: Uuid::new_v4(),
             overflow_open: false,
             sidebar_overflow_open: false,
+            #[cfg(feature = "center")]
+            center: None,
+            #[cfg(feature = "center")]
+            center_present_requested: false,
             notice: None,
             notice_toasts: enzui_iced_widgets::toast_host::ToastHost::new()
                 .id_prefix("messages-toast"),
@@ -723,6 +733,8 @@ impl App {
                 .subscription()
                 .map(|event| Message::Theme(Box::new(event))),
             self.instance.subscription(|_| Message::Launched),
+            #[cfg(feature = "center")]
+            self.center_subscription(),
             iced::event::listen_with(|event, status, _| match event {
                 iced::Event::Window(iced::window::Event::Focused) => {
                     Some(Message::WindowFocused(true))
@@ -793,7 +805,7 @@ impl App {
         self.revision = self.revision.saturating_add(1);
     }
 
-    fn save(&mut self) -> Task<Message> {
+    pub(crate) fn save(&mut self) -> Task<Message> {
         if self.saving
             || self.loading
             || self.persistence_blocked

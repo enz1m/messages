@@ -6,6 +6,10 @@ use super::{App, Dialog, Message};
 
 impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        #[cfg(feature = "center")]
+        if let Message::Center(event) = message {
+            return self.center_event(event);
+        }
         if self.stop_mode.is_some() && !message.allowed_while_stopping() {
             return Task::none();
         }
@@ -37,6 +41,8 @@ impl App {
 
     pub(super) fn reduce(&mut self, message: Message) -> Task<Message> {
         match message {
+            #[cfg(feature = "center")]
+            Message::Center(_) => {}
             Message::WorkCompleted(completion, message) => {
                 completion.finish();
                 let task = self.reduce(*message);

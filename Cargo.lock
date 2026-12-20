@@ -1006,6 +1006,7 @@ version = "0.1.18"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "enzui-agent",
  "enzui-core",
  "enzui-parent-lease",
  "enzui-resources",
@@ -1026,6 +1027,33 @@ dependencies = [
  "tokio",
  "uuid",
  "zbus",
+]
+
+[[package]]
+name = "enzui-agent"
+version = "0.3.0-alpha.1"
+source = "git+https://github.com/enz1m/enzui.git?rev=0dc9c8bee8d59e7e3ebd653546480039b78d7ec9#0dc9c8bee8d59e7e3ebd653546480039b78d7ec9"
+dependencies = [
+ "enzui-center-protocol",
+ "enzui-security",
+ "hex",
+ "iced_futures",
+ "iced_runtime",
+ "log",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "enzui-center-protocol"
+version = "0.3.0-alpha.1"
+source = "git+https://github.com/enz1m/enzui.git?rev=0dc9c8bee8d59e7e3ebd653546480039b78d7ec9#0dc9c8bee8d59e7e3ebd653546480039b78d7ec9"
+dependencies = [
+ "enzui-security",
+ "hex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

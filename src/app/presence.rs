@@ -151,7 +151,7 @@ impl App {
         self.presence(key, MessageAction::Typing { active })
     }
 
-    pub(super) fn stop_typing(&mut self, key: &RoomKey) -> Task<Message> {
+    pub(crate) fn stop_typing(&mut self, key: &RoomKey) -> Task<Message> {
         if self.stopping() {
             return Task::none();
         }
