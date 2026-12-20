@@ -393,8 +393,6 @@ impl App {
 enum BgMsg {
     App(Box<Message>),
     TaskRefused,
-    #[cfg(test)]
-    TestListConversations,
 }
 
 struct Background {
@@ -403,6 +401,8 @@ struct Background {
     tasks: Arc<TaskHost<BgMsg>>,
     #[cfg(test)]
     allow_idle_without_host: bool,
+    #[cfg(test)]
+    test_fire_after_load: bool,
     #[cfg(test)]
     test_reply: Option<Result<serde_json::Value, CenterFailure>>,
 }
@@ -416,21 +416,49 @@ impl BackgroundApp for Background {
                 if matches!(*msg, Message::Launched) {
                     self.present = true;
                 }
-                let task = self.app.update(*msg);
+                #[cfg_attr(not(test), allow(unused_mut))]
+                let mut task = self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)));
                 if self.app.center_present_requested {
                     self.present = true;
                 }
-                task.map(|m| BgMsg::App(Box::new(m)))
+                #[cfg(test)]
+                if !self.app.loading && self.test_fire_after_load {
+                    self.test_fire_after_load = false;
+                    self.app.store.conversations.push(messages_core::Conversation {
+                        key: messages_core::RoomKey {
+                            account: uuid::Uuid::nil(),
+                            room: "room-alex".into(),
+                        },
+                        title: "Alex".into(),
+                        subtitle: "Direct".into(),
+                        kind: messages_core::RoomKind::Direct,
+                        members: Vec::new(),
+                        unread: 2,
+                        pinned: false,
+                        muted: false,
+                        muted_until: None,
+                        avatar_revision: 0,
+                        group_name: None,
+                        parent_room: None,
+                        archived: false,
+                        encryption: messages_core::Encryption::EndToEnd,
+                        capabilities: Default::default(),
+                        messages: Vec::new(),
+                        draft: String::new(),
+                        draft_attachments: Vec::new(),
+                        reply_to: None,
+                        has_older: false,
+                        pagination: None,
+                    });
+                    let (t, reply) = self
+                        .app
+                        .apply_center_call(CenterCall::ListConversations { limit: 10 });
+                    self.test_reply = Some(reply);
+                    task = Task::batch([task, t.map(|m| BgMsg::App(Box::new(m)))]);
+                }
+                task
             }
             BgMsg::TaskRefused => Task::none(),
-            #[cfg(test)]
-            BgMsg::TestListConversations => {
-                let (task, reply) = self
-                    .app
-                    .apply_center_call(CenterCall::ListConversations { limit: 10 });
-                self.test_reply = Some(reply);
-                task.map(|m| BgMsg::App(Box::new(m)))
-            }
         }
     }
 
@@ -505,6 +533,8 @@ pub(crate) fn run_background(
             #[cfg(test)]
             allow_idle_without_host: false,
             #[cfg(test)]
+            test_fire_after_load: false,
+            #[cfg(test)]
             test_reply: None,
         },
         boot.map(|m| BgMsg::App(Box::new(m))),
@@ -549,16 +579,16 @@ mod tests {
     fn background_worker_completes_cold_start_load_serves_call_and_exits_on_idle() {
         let tasks = Arc::new(TaskHost::spawn().expect("task host"));
         let (app, boot) = App::new();
-        let call = Task::perform(async {}, |()| BgMsg::TestListConversations);
         let exit = run_background_loop(
             Background {
                 app,
                 present: false,
                 tasks: Arc::clone(&tasks),
                 allow_idle_without_host: true,
+                test_fire_after_load: true,
                 test_reply: None,
             },
-            Task::batch([boot.map(|m| BgMsg::App(Box::new(m))), call]),
+            boot.map(|m| BgMsg::App(Box::new(m))),
             &tasks,
             Duration::from_millis(80),
         )
@@ -569,9 +599,10 @@ mod tests {
         assert!(!bg.app.loading, "cold-start load must complete");
         let reply = bg
             .test_reply
-            .expect("call delivered via task subscription")
+            .expect("call delivered after cold-start load")
             .expect("list_conversations succeeded");
-        assert!(reply["conversations"].is_array());
+        let convs = reply["conversations"].as_array().expect("conversations");
+        assert!(convs.iter().any(|c| c["title"] == "Alex" && c["unread"] == 2));
         assert!(!tasks.has_work());
     }
 }
