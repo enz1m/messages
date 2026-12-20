@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.19 — 2026-12-20
+
+- Add headless Assistant tools to list conversations, search messages, and draft replies.
+
 ## 0.1.18
 
 - Open About in Settings to see the app version, licence, website and source code.

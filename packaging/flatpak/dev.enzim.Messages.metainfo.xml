@@ -21,6 +21,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.19" date="2026-12-20">
+      <description><p>Add headless Assistant tools to list conversations, search messages, and draft replies.</p></description>
+    </release>
     <release version="0.1.18" date="2026-12-20"><description><p>Open About in Settings to see the app version, licence, website and source code.</p></description></release>
     <release version="0.1.17" date="2026-12-20"><description><p>This update includes enzUI support for clearing search fields and more even borders around full-width content.</p></description></release>
     <release version="0.1.16" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
