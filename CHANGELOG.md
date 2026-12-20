@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.20 — 2026-12-20
+
+- Keep headless Assistant background worker headless on empty startup single-instance wake.
+
 ## 0.1.19 — 2026-12-20
 
 - Add headless Assistant tools to list conversations, search messages, and draft replies.
