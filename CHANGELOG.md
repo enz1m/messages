@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.21 — 2026-12-22
+
+- The sidebar is wider, so long translated titles are no longer cut off.
+
 ## 0.1.20 — 2026-12-20
 
 - Keep headless Assistant background worker headless on empty startup single-instance wake.
