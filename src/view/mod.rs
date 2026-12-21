@@ -68,7 +68,7 @@ pub fn root(app: &App) -> Element<'_, Message> {
         ShellLayout::FloatingTitlebarSidebar
     })
     .tokens(ShellTokens {
-        sidebar_width: 272.0,
+        sidebar_width: 304.0,
         sidebar_header: SidebarHeader::Inside,
         edge_inset: Some(app.themes.theme().spacing.space2),
         ..ShellTokens::inset_panes()
