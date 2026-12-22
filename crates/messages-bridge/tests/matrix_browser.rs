@@ -257,13 +257,9 @@ async fn oauth_browser_uses_pkce_rejects_wrong_state_and_persists_refreshed_sess
     }
     assert_eq!(authority.observed.lock().unwrap().registered, 0);
     let directory = tempfile::tempdir().unwrap();
-    let backend = Matrix::prepare_with_client_uri(
-        directory.path(),
-        &authority.url,
-        Some("https://messages.example.test"),
-    )
-    .await
-    .unwrap();
+    let backend = Matrix::prepare(directory.path(), &authority.url)
+        .await
+        .unwrap();
     let methods = backend.login().await;
     assert_eq!(methods["browser"], true);
     let challenge = backend.browser_start(Uuid::new_v4()).await.unwrap();

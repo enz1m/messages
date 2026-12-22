@@ -28,10 +28,9 @@ encrypted rooms, including before initial sync.
 
 Homeserver discovery selects advertised password or browser sign-in methods.
 Legacy SSO uses an account-bound loopback callback. OAuth uses SDK state/PKCE and
-refresh persistence and requires a configured public HTTPS application identity
-or server registration. A server advertising both methods can use legacy SSO when
-no valid public OAuth identity is configured; an internal placeholder identity is
-not registered. OAuth-only registration policies still require deployment setup.
+refresh persistence and registers the app with its public HTTPS address,
+`https://enzim.dev/` unless `MESSAGES_MATRIX_CLIENT_URI` sets another. A server
+advertising both methods falls back to legacy SSO when that address is not valid.
 
 Existing encrypted history requires the device's keys or an existing backup.
 Restore encryption keys accepts a recovery key or passphrase without resetting

@@ -59,13 +59,18 @@ pub(super) async fn save_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()
     tokio::task::spawn_blocking(move || auth::save_private_sync(&path, &bytes)).await?
 }
 
+/// The web page that identifies this app to servers it registers with for browser sign-in.
+/// They refuse an app without a public HTTPS address.
+const APP_ADDRESS: &str = "https://enzim.dev/";
+
 impl Matrix {
     pub async fn prepare(directory: &Path, homeserver: &str) -> anyhow::Result<Arc<Self>> {
         Self::prepare_with_client_uri(directory, homeserver, None).await
     }
 
     /// Prepare an isolated account with its application's HTTPS OAuth identity.
-    /// Without an explicit address, use the identity supplied when building the helper.
+    /// Without an explicit address, use the one supplied when building the helper, then
+    /// [`APP_ADDRESS`].
     pub async fn prepare_with_client_uri(
         directory: &Path,
         homeserver: &str,
@@ -88,6 +93,7 @@ impl Matrix {
     ) -> anyhow::Result<Arc<Self>> {
         let client_uri = client_uri
             .or(option_env!("MESSAGES_MATRIX_CLIENT_URI"))
+            .or(Some(APP_ADDRESS))
             .map(str::to_owned);
         let session_file = auth::SessionFile::new(directory, store_key);
         let key_path = directory.join("database-key");
