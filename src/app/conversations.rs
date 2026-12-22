@@ -53,6 +53,80 @@ impl App {
         Task::batch([stop, self.close_dialog(), self.save()])
     }
 
+    pub(super) fn respond_invite(&mut self, key: RoomKey, accept: bool) -> Task<Message> {
+        if self.loading
+            || self.invite_busy.contains(&key)
+            || !self.store.room(&key).is_some_and(|room| room.invited)
+        {
+            return Task::none();
+        }
+        let Some(adapter) = self.adapters.get(&key.account).cloned() else {
+            self.notice = Some(
+                crate::platform::localization::text("messages-notice-reconnect-account").into(),
+            );
+            return Task::none();
+        };
+        self.invite_busy.insert(key.clone());
+        let session = self.session(key.account);
+        let target = key.clone();
+        Task::perform(
+            async move {
+                adapter
+                    .respond_invite(&target, accept)
+                    .await
+                    .map_err(|e| e.to_string())
+            },
+            move |result| Message::InviteResponded(session, key, accept, result),
+        )
+    }
+
+    pub(super) fn finish_invite_response(
+        &mut self,
+        session: super::lifecycle::Session,
+        key: RoomKey,
+        accept: bool,
+        result: Result<(), String>,
+    ) -> Task<Message> {
+        self.invite_busy.remove(&key);
+        if self.session(key.account) != session {
+            return Task::none();
+        }
+        match result {
+            Ok(()) => {
+                if accept {
+                    let capabilities = self
+                        .adapters
+                        .get(&key.account)
+                        .map(|adapter| adapter.capabilities())
+                        .unwrap_or_default();
+                    if let Some(room) = self.store.room_mut(&key) {
+                        room.invited = false;
+                        room.invited_by = None;
+                        room.capabilities = capabilities;
+                    }
+                    self.changed();
+                    Task::batch([self.save(), self.sync_account(key.account)])
+                } else {
+                    self.store.conversations.retain(|room| room.key != key);
+                    if self.selected.as_ref() == Some(&key) {
+                        self.selected = self
+                            .store
+                            .conversations
+                            .first()
+                            .map(|room| room.key.clone());
+                        self.show_detail = false;
+                    }
+                    self.changed();
+                    self.save()
+                }
+            }
+            Err(error) => {
+                self.notice = Some(error.into());
+                Task::none()
+            }
+        }
+    }
+
     fn attachment_operations_pending(&self, key: &RoomKey) -> bool {
         self.file_operations
             .iter()

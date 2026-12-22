@@ -30,6 +30,43 @@ pub(super) fn pane<'a>(
         .padding(iced::Padding::ZERO.top(geometry.content_inset[0]))
         .into();
     };
+    if room.invited {
+        let busy = app.invite_busy.contains(&room.key);
+        let description = match room.invited_by.as_deref().filter(|s| !s.is_empty()) {
+            Some(sender) => {
+                let mut args = enzui_iced_core::localization::Arguments::new();
+                args.set("sender", sender);
+                l10n::text_with("messages-invite-description-by", &args)
+            }
+            None => text("messages-invite-description"),
+        };
+        return container(
+            enz_status_page(&room.title)
+                .icon("messages-square")
+                .description(description)
+                .primary_action(
+                    enzui_iced_core::Action::new(
+                        "messages-invite-accept",
+                        Message::RespondInvite(room.key.clone(), true),
+                    )
+                    .with_label(text("messages-invite-accept"))
+                    .with_enabled(!busy),
+                )
+                .secondary_action(
+                    enzui_iced_core::Action::new(
+                        "messages-invite-decline",
+                        Message::RespondInvite(room.key.clone(), false),
+                    )
+                    .with_label(text("messages-invite-decline"))
+                    .with_enabled(!busy),
+                )
+                .id_prefix("messages-room-invite")
+                .into_element(),
+        )
+        .center(Length::Fill)
+        .padding(iced::Padding::ZERO.top(geometry.content_inset[0]))
+        .into();
+    }
     let transcript = super::transcript::view(app, room, compact, geometry);
     let mut body = column![].height(Length::Fill).width(Length::Fill);
     let mut top_banner_placed = false;

@@ -116,6 +116,7 @@ impl App {
             let b = &self.store.conversations[b_idx];
             b.pinned
                 .cmp(&a.pinned)
+                .then_with(|| b.invited.cmp(&a.invited))
                 .then_with(|| b.updated_at().cmp(&a.updated_at()))
         });
 

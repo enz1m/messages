@@ -232,11 +232,16 @@ impl Matrix {
                                 reply_to: None,
                                 has_older: true,
                                 pagination: update.timeline.prev_batch.clone(),
+                                invited: false,
+                                invited_by: None,
                             });
                         }
                         if let Some(existing) = cache.store.room_mut(&key) {
                             existing.title = title;
                             existing.encryption = encryption;
+                            existing.invited = false;
+                            existing.invited_by = None;
+                            existing.capabilities = capabilities();
                         }
                         let own = self.client.user_id().map(|id| id.as_str()).unwrap_or("");
                         let mut encrypted_events = false;
@@ -292,6 +297,83 @@ impl Matrix {
                         cache.persist().await?;
                         if encrypted_events {
                             self.decryption_needed.notify_one();
+                        }
+                    }
+                    for (id, _) in response.rooms.invited {
+                        let Some(room) = self.client.get_room(&id) else {
+                            continue;
+                        };
+                        let key = RoomKey::new(uuid::Uuid::nil(), id.as_str());
+                        let title = room
+                            .display_name()
+                            .await
+                            .map(|name| name.to_string())
+                            .unwrap_or_else(|_| id.to_string());
+                        let direct = room.is_direct().await.unwrap_or(false);
+                        let invited_by = room
+                            .invite_details()
+                            .await
+                            .ok()
+                            .and_then(|details| details.inviter)
+                            .map(|inviter| {
+                                inviter
+                                    .display_name()
+                                    .filter(|name| !name.is_empty())
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| inviter.user_id().to_string())
+                            });
+                        let mut cache = self.cache.lock().await;
+                        if let Some(existing) = cache.store.room_mut(&key) {
+                            existing.title = title;
+                            existing.invited = true;
+                            existing.invited_by = invited_by;
+                            existing.capabilities = Capabilities::default();
+                        } else {
+                            cache.store.conversations.push(Conversation {
+                                key,
+                                title,
+                                subtitle: "Matrix".into(),
+                                kind: if direct {
+                                    RoomKind::Direct
+                                } else {
+                                    RoomKind::Group
+                                },
+                                members: Vec::new(),
+                                unread: 0,
+                                pinned: false,
+                                muted: false,
+                                muted_until: None,
+                                avatar_revision: 0,
+                                group_name: None,
+                                parent_room: None,
+                                archived: false,
+                                encryption: Encryption::Transport,
+                                capabilities: Capabilities::default(),
+                                messages: Vec::new(),
+                                draft: String::new(),
+                                draft_attachments: Vec::new(),
+                                reply_to: None,
+                                has_older: false,
+                                pagination: None,
+                                invited: true,
+                                invited_by,
+                            });
+                        }
+                        cache.persist().await?;
+                    }
+                    if !response.rooms.left.is_empty() {
+                        let mut cache = self.cache.lock().await;
+                        let before = cache.store.conversations.len();
+                        cache.store.conversations.retain(|room| {
+                            !room.invited
+                                || !response
+                                    .rooms
+                                    .left
+                                    .keys()
+                                    .any(|left| left.as_str() == room.key.room)
+                        });
+                        if cache.store.conversations.len() != before {
+                            cache.persist().await?;
                         }
                     }
                     save_private(

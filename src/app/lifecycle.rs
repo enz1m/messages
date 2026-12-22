@@ -87,6 +87,7 @@ impl App {
         self.file_operations
             .retain(|purpose| purpose.session().account != account);
         self.history_busy.retain(|key| key.account != account);
+        self.invite_busy.retain(|key| key.account != account);
         self.history_errors.retain(|key, _| key.account != account);
         self.credential_restoring.remove(&account);
         self.cursors.remove(&account);

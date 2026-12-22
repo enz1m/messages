@@ -167,7 +167,7 @@ async fn command(
     let capability = match operation.as_str() {
         "open" => Some(Capability::StartConversation),
         "thread" => Some(Capability::Threads),
-        "history" | "attachment" => None,
+        "history" | "attachment" | "accept_invite" | "decline_invite" => None,
         "send" => Some(Capability::SendText),
         "react" => Some(Capability::React),
         "edit" => Some(Capability::EditOwn),

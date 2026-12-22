@@ -157,6 +157,8 @@ impl Signal {
             reply_to: None,
             has_older: false,
             pagination: None,
+            invited: false,
+            invited_by: None,
         }
     }
 

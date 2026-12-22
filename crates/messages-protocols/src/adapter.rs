@@ -107,6 +107,7 @@ pub struct SyncBatch {
     pub typing: Vec<TypingUpdate>,
     pub device_reads: Vec<messages_core::DeviceRead>,
     pub read_through: Vec<(RoomKey, i64)>,
+    pub removed_rooms: Vec<RoomKey>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -179,6 +180,11 @@ pub trait Adapter: Send + Sync {
     }
     async fn cancel_browser_login(&self, _request: uuid::Uuid) -> Result<(), AdapterError> {
         Ok(())
+    }
+    async fn respond_invite(&self, _room: &RoomKey, _accept: bool) -> Result<(), AdapterError> {
+        Err(AdapterError::Unsupported(
+            "Room invitations are not available on this connection.".into(),
+        ))
     }
     fn config(&self) -> &ConnectionConfig;
     fn capabilities(&self) -> Capabilities;

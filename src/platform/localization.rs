@@ -180,6 +180,14 @@ pub fn call_phase_label(phase: CallPhase) -> String {
 }
 
 pub fn room_preview(room: &Conversation) -> String {
+    if room.invited {
+        if let Some(inviter) = room.invited_by.as_deref().filter(|s| !s.is_empty()) {
+            let mut args = Arguments::new();
+            args.set("sender", inviter);
+            return text_with("messages-invited-by", &args);
+        }
+        return text("messages-room-invitation");
+    }
     if let Some(message) = room.readable_messages().next_back() {
         if message.deleted {
             text("messages-message-deleted")

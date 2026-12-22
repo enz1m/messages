@@ -186,6 +186,10 @@ impl App {
                 }
             }
             Message::DeleteConversation(key) => return self.delete_conversation(key),
+            Message::RespondInvite(key, accept) => return self.respond_invite(key, accept),
+            Message::InviteResponded(session, key, accept, result) => {
+                return self.finish_invite_response(session, key, accept, result);
+            }
             Message::AttachFiles => return self.attach_files(),
             Message::FilesDropped(session, room, drop) => {
                 return self.dropped_files(session, room, drop);

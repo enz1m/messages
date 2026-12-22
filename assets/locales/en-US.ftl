@@ -348,3 +348,11 @@ messages-notice-copy-failed = Could not copy the message: { $error }
 
 messages-chooser-attach-files = Attach files
 messages-chooser-save-attachment = Save attachment
+
+messages-invite-badge = Invite
+messages-room-invitation = Room invitation
+messages-invited-by = Invited by { $sender }
+messages-invite-description = You were invited to join this room.
+messages-invite-description-by = { $sender } invited you to join this room.
+messages-invite-accept = Accept
+messages-invite-decline = Decline

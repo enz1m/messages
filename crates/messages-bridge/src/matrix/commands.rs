@@ -97,6 +97,24 @@ impl Matrix {
             room.typing_notice(command.active).await?;
             return Ok(json!({"ok":true}));
         }
+        if operation == "accept_invite" {
+            room.join().await?;
+            let mut cache = self.cache.lock().await;
+            if let Some(existing) = cache.store.room_mut(&key) {
+                existing.invited = false;
+                existing.invited_by = None;
+                existing.capabilities = super::capabilities();
+            }
+            cache.persist().await?;
+            return Ok(json!({"ok":true}));
+        }
+        if operation == "decline_invite" {
+            room.leave().await?;
+            let mut cache = self.cache.lock().await;
+            cache.store.conversations.retain(|room| room.key != key);
+            cache.persist().await?;
+            return Ok(json!({"ok":true}));
+        }
         let expected_encrypted = self
             .cache
             .lock()
