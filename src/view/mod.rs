@@ -73,6 +73,7 @@ pub fn root(app: &App) -> Element<'_, Message> {
             .clamp(304.0, 340.0),
         sidebar_header: SidebarHeader::Inside,
         edge_inset: Some(app.themes.theme().spacing.space2),
+        titlebar_height: ShellTokens::inset_panes().titlebar_height + chat_title_growth(),
         ..ShellTokens::inset_panes()
             .gap(app.themes.theme().spacing.space3)
             .radius(app.themes.theme().window_radius)
@@ -366,6 +367,13 @@ fn avatar_tokens(app: &App, name: &str) -> AvatarTokens {
         foreground: pair.text,
         ..AvatarTokens::from_palette(palette)
     }
+}
+
+/// The extra height of the title bar's two lines at larger text.
+fn chat_title_growth() -> f32 {
+    let lines = (TextSize::Body.line_height_px() + TextSize::Caption.line_height_px())
+        * enzui_iced_theme::text_defaults::font_size_factor();
+    (enzui_iced_theme::text_scale::effective().apply_px(lines) - lines).max(0.0)
 }
 
 fn hint<'a>(text: impl Into<String>) -> Element<'a, Message> {

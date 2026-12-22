@@ -218,6 +218,11 @@ pub(super) fn pane<'a>(
     .into()
 }
 
+/// The chosen message size, at the desktop text size.
+fn message_text_size(app: &App) -> f32 {
+    enzui_iced_theme::text_scale::effective().apply_px(f32::from(app.preferences.text_size))
+}
+
 pub(super) fn bubble<'a>(
     app: &'a App,
     room: &'a Conversation,
@@ -398,14 +403,14 @@ pub(super) fn bubble<'a>(
             }),
             enz_text(body)
                 .color(body_ink)
-                .size_px(f32::from(app.preferences.text_size)),
+                .size_px(message_text_size(app)),
         ]
         .spacing(8)
         .into()
     } else {
         enz_text(body)
             .color(body_ink)
-            .size_px(f32::from(app.preferences.text_size))
+            .size_px(message_text_size(app))
             .into_element()
     };
     let content = if !app.selected_messages.is_empty() {
@@ -990,7 +995,7 @@ pub(super) fn bubble_tokens(app: &App) -> ChatBubbleTokens {
         bubble_padding_y: 7.0,
         bubble_min_height: 32.0,
         bubble_radius: app.preferences.bubble_radius,
-        body_size: f32::from(app.preferences.text_size),
+        body_size: message_text_size(app),
         shadow_color: iced::Color::TRANSPARENT,
         shadow_blur: 0.0,
         shadow_offset_y: 0.0,
