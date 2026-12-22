@@ -1,4 +1,8 @@
-use iced::{Task, widget::scrollable::Viewport};
+use iced::{
+    Task,
+    advanced::widget::operation::{Animation, scrollable},
+    widget::scrollable::{AbsoluteOffset, RelativeOffset, Viewport},
+};
 use messages_core::RoomKey;
 use messages_protocols::{AdapterError, HistoryPage};
 
@@ -9,6 +13,8 @@ pub struct Position {
     pub(crate) height: f32,
     pub(crate) y: f32,
     pub(crate) viewport_height: f32,
+    /// The offset the scroll view last reported.
+    pub(crate) reported_y: f32,
     pub(crate) layout: super::transcript::Layout,
 }
 
@@ -20,6 +26,45 @@ impl Position {
     pub fn is_away_from_bottom(&self) -> bool {
         self.height - self.viewport_height - self.y > 48.0
     }
+
+    /// Records a reported scroll position.
+    fn observe(&mut self, height: f32, viewport_height: f32, y: f32) {
+        // Rows that turn out taller than their estimate leave the offset short of the
+        // newest message without anyone scrolling, so an unmoved offset keeps following.
+        let moved = (y - self.reported_y).abs() > 0.5;
+        self.height = height;
+        self.viewport_height = viewport_height;
+        self.y = y;
+        self.reported_y = y;
+        if moved || !self.layout.follow {
+            self.layout.follow = !self.is_away_from_bottom();
+        }
+    }
+
+    /// Shows the newest message while following, and the recorded offset otherwise.
+    pub(super) fn reveal(&self, key: &RoomKey) -> Task<Message> {
+        let id = transcript_id(key);
+        if self.layout.follow {
+            // Unlike an offset, the end stays the end when rows change height.
+            iced::advanced::widget::operate(scrollable::snap_to(
+                id,
+                RelativeOffset {
+                    x: None,
+                    y: Some(1.0),
+                },
+                Animation::Instant,
+            ))
+        } else {
+            iced::advanced::widget::operate(scrollable::scroll_to(
+                id,
+                AbsoluteOffset {
+                    x: None,
+                    y: Some(self.y),
+                },
+                Animation::Instant,
+            ))
+        }
+    }
 }
 
 impl App {
@@ -27,7 +72,7 @@ impl App {
         if let Some(position) = self.scroll_positions.get_mut(key) {
             position.layout.follow = true;
             position.y = (position.layout.model.total_height() - position.viewport_height).max(0.0);
-            return super::transcript::scroll_to(key, position.y);
+            return position.reveal(key);
         }
         Task::none()
     }
@@ -107,10 +152,32 @@ impl App {
         viewport: Viewport,
     ) -> Task<Message> {
         let position = self.scroll_positions.entry(key.clone()).or_default();
-        position.height = viewport.content_bounds().height;
-        position.viewport_height = viewport.bounds().height;
-        position.y = viewport.absolute_offset().y;
-        position.layout.follow = position.height - position.viewport_height - position.y <= 48.0;
+        position.observe(
+            viewport.content_bounds().height,
+            viewport.bounds().height,
+            viewport.absolute_offset().y,
+        );
         Task::none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Position;
+
+    #[test]
+    fn content_growth_keeps_following_the_newest_message() {
+        let mut position = Position::default();
+        position.observe(1000.0, 400.0, 0.0);
+        assert!(position.layout.follow);
+        position.observe(1000.0, 400.0, 600.0);
+        position.observe(1200.0, 400.0, 600.0);
+        assert!(position.layout.follow);
+        position.observe(1200.0, 400.0, 500.0);
+        assert!(!position.layout.follow);
+        position.observe(1300.0, 400.0, 500.0);
+        assert!(!position.layout.follow);
+        position.observe(1300.0, 400.0, 900.0);
+        assert!(position.layout.follow);
     }
 }

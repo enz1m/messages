@@ -286,7 +286,7 @@ impl App {
         if let Some(p) = self.scroll_positions.get_mut(&key) {
             p.layout.follow = false;
             p.y = (p.layout.model.offset_of(index + 1) - p.layout.model.height_of(0)).max(0.0);
-            return super::transcript::scroll_to(&key, p.y);
+            return p.reveal(&key);
         }
         Task::none()
     }

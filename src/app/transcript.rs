@@ -1,8 +1,7 @@
 use super::{App, Message};
 use enzui_iced_core::virtual_sequence::VariableHeightModel;
 use enzui_iced_widgets::row_measure::RowMeasurement;
-use iced::advanced::widget::operation::Animation;
-use iced::{Task, widget::scrollable::AbsoluteOffset};
+use iced::Task;
 use messages_core::RoomKey;
 use std::{collections::HashMap, rc::Rc};
 use uuid::Uuid;
@@ -30,16 +29,6 @@ impl Default for Layout {
             used: std::time::Instant::now(),
         }
     }
-}
-pub fn scroll_to(key: &RoomKey, y: f32) -> Task<Message> {
-    iced::advanced::widget::operate(iced::advanced::widget::operation::scrollable::scroll_to(
-        super::history::transcript_id(key),
-        AbsoluteOffset {
-            x: None,
-            y: Some(y),
-        },
-        Animation::Instant,
-    ))
 }
 impl Message {
     pub(super) fn changes_transcript_content(&self) -> bool {
@@ -205,8 +194,12 @@ impl App {
             .collect();
         self.visible_previews
             .retain(|p| p.room == key && visible_ids.contains(p.id.as_str()));
+        if restore {
+            // The scroll view starts over when a chat opens.
+            state.reported_y = 0.0;
+        }
         let task = if changed || restore {
-            scroll_to(&key, state.y)
+            state.reveal(&key)
         } else {
             Task::none()
         };
@@ -241,7 +234,7 @@ impl App {
         } else {
             p.y.min((p.layout.model.total_height() - size.height).max(0.0))
         };
-        scroll_to(&key, p.y)
+        p.reveal(&key)
     }
     pub(super) fn measure_transcript(
         &mut self,
@@ -285,6 +278,6 @@ impl App {
         if p.layout.follow {
             p.y = (p.height - p.viewport_height).max(0.0);
         }
-        scroll_to(&key, p.y)
+        p.reveal(&key)
     }
 }
