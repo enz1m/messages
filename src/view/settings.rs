@@ -11,14 +11,24 @@ use messages_core::AccountId;
 /// Below this window width a row's label and a wide control don't share a line.
 const WIDE_ROW_WINDOW: f32 = 560.0;
 
-pub(super) fn view(app: &App) -> Element<'_, Message> {
-    let shortcuts_shown = app.settings_page == "shortcuts";
-    enz_settings_dialog(true, app.window_size)
+/// Settings, with one account's own page open over Accounts.
+pub(super) fn view(app: &App, account: Option<AccountId>) -> Element<'_, Message> {
+    let shortcuts_shown = account.is_none() && app.settings_page == "shortcuts";
+    let mut dialog = enz_settings_dialog(true, app.window_size);
+    if account.is_some() {
+        dialog = dialog
+            .drilled_in(true)
+            .on_back(Message::Open(Dialog::Settings));
+    }
+    dialog
         .title(text("messages-settings"))
         .page_sidebar()
         .page(
             SettingsPage::new("accounts", text("messages-accounts")).icon("users"),
-            accounts(app),
+            match account {
+                Some(id) => account_page(app, id),
+                None => accounts(app),
+            },
         )
         .page(
             SettingsPage::new("appearance", text("messages-appearance")).icon("palette"),
@@ -56,7 +66,11 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         .page_lazy(enzui_iced_widgets::about_dialog::about_page(), || {
             crate::about::INFO.page(Message::AboutLink)
         })
-        .selected(&app.settings_page)
+        .selected(if account.is_some() {
+            "accounts"
+        } else {
+            &app.settings_page
+        })
         .on_select(Message::SettingsPage)
         .on_done(Message::CloseDialog)
         .actions(shortcuts_shown.then(|| {
@@ -351,7 +365,7 @@ fn bubble_preview(app: &App) -> Element<'_, Message> {
     .into()
 }
 
-pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
+fn account_page(app: &App, id: AccountId) -> Element<'_, Message> {
     let Some(account) = app.store.accounts.iter().find(|a| a.id == id) else {
         return hint(text("messages-account-removed"));
     };
@@ -435,16 +449,6 @@ pub(super) fn account(app: &App, id: AccountId) -> Element<'_, Message> {
                 .tooltip(text("messages-remove-account"))
         ]
         .spacing(8),
-    )
-    .push(
-        enz_button(
-            text("messages-back-to-settings"),
-            Message::Open(Dialog::Settings),
-        )
-        .id(WidgetId::from(format!("messages-account-{id}-back")))
-        .kind(ButtonKind::Quiet)
-        .icon("navigation.back")
-        .size(ButtonSize::Sm),
     )
     .into()
 }

@@ -282,6 +282,13 @@ impl App {
             Message::SettingsPage(page) => {
                 self.shortcut_armed = None;
                 self.settings_page = page;
+                if matches!(self.dialog, Some(super::Dialog::AccountSettings(_))) {
+                    let focus = self.open_dialog(super::Dialog::Settings);
+                    if self.settings_page == "devices" {
+                        return focus.chain(self.device_event(super::devices::Event::Refresh));
+                    }
+                    return focus;
+                }
                 if self.settings_page == "devices" {
                     return self.device_event(super::devices::Event::Refresh);
                 }

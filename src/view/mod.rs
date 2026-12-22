@@ -68,7 +68,9 @@ pub fn root(app: &App) -> Element<'_, Message> {
         ShellLayout::FloatingTitlebarSidebar
     })
     .tokens(ShellTokens {
-        sidebar_width: 304.0,
+        sidebar_width: enzui_iced_theme::text_scale::effective()
+            .apply_px(304.0)
+            .clamp(304.0, 340.0),
         sidebar_header: SidebarHeader::Inside,
         edge_inset: Some(app.themes.theme().spacing.space2),
         ..ShellTokens::inset_panes()
@@ -113,7 +115,7 @@ pub fn root(app: &App) -> Element<'_, Message> {
         |dialog| dialogs::dialog(app, dialog),
         Message::Modal,
         |dialog, host| match dialog {
-            Dialog::Settings => host.placement(
+            Dialog::Settings | Dialog::AccountSettings(_) => host.placement(
                 match enzui_iced_widgets::settings_dialog::enz_settings_presentation_for(
                     app.window_size,
                 ) {

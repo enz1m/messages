@@ -9,7 +9,7 @@ use crate::app::AccountField;
 
 pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> {
     let (title, body): (String, Element<'_, Message>) = match dialog {
-        Dialog::Settings => return super::settings::view(app),
+        Dialog::Settings => return super::settings::view(app, None),
         Dialog::Call => (text("messages-call"), super::calls::view(app)),
         Dialog::ConnectAccount => (text("messages-connect-account"), connect_account(app)),
         Dialog::NewConversation => (
@@ -36,10 +36,7 @@ pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> 
             ),
             super::account_login::view(app, *id),
         ),
-        Dialog::AccountSettings(id) => (
-            text("messages-account-settings"),
-            super::settings::account(app, *id),
-        ),
+        Dialog::AccountSettings(id) => return super::settings::view(app, Some(*id)),
         Dialog::RemoveAccount(id) => return remove_account(app, *id),
     };
     let radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.dialog);
