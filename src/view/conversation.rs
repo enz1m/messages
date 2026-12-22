@@ -170,7 +170,7 @@ pub(super) fn pane<'a>(
         body
     };
     let key = room.key.clone();
-    let composer = iced::widget::sensor(composer_dock(app, room))
+    let composer = iced::widget::sensor(composer_dock(app, room, side_padding))
         .key(key.clone())
         .on_resize(move |size| Message::ComposerMeasured(key.clone(), size.height));
     let jump: Element<'_, Message> = if app
@@ -661,7 +661,11 @@ pub(super) fn bubble<'a>(
     .into_element()
 }
 
-fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
+fn composer_dock<'a>(
+    app: &'a App,
+    room: &'a Conversation,
+    side_padding: f32,
+) -> Element<'a, Message> {
     let mut names: Vec<_> = app
         .typing
         .iter()
@@ -688,8 +692,8 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
     // Match the transcript's reading column to align messages and the composer.
     dock.push(
         container(enzui_iced_widgets::max_width::max_width(
-            composer(app, room),
-            TRANSCRIPT_COLUMN + 48.0,
+            composer(app, room, side_padding),
+            TRANSCRIPT_COLUMN + 2.0 * side_padding,
         ))
         .center_x(Length::Fill),
     )
@@ -699,7 +703,7 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
 /// The transcript's reading width (see `transcript.rs`).
 const TRANSCRIPT_COLUMN: f32 = 760.0;
 
-fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
+fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Element<'a, Message> {
     if !app.selected_messages.is_empty() {
         return container(
             enzui_iced_widgets::glass::enz_glass(
@@ -723,7 +727,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
             .radius(enzui_iced_theme::text_defaults::shape_radius(|s| s.card))
             .into_element(),
         )
-        .padding([12, 20])
+        .padding([12.0, side_padding])
         .width(Length::Fill)
         .into();
     }
@@ -736,7 +740,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                 .map(str::to_owned)
                 .unwrap_or_else(|| text("messages-cannot-send-here")),
         ))
-        .padding(20)
+        .padding([20.0, side_padding])
         .width(Length::Fill)
         .into();
     }
@@ -933,7 +937,9 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
     let room = room.key.clone();
     let drop_key = (session, room.clone());
     enzui_iced_widgets::file_drop::enz_file_drop_target_with_receipt(
-        container(content).padding([12, 20]).width(Length::Fill),
+        container(content)
+            .padding([12.0, side_padding])
+            .width(Length::Fill),
         move |drop| Message::FilesDropped(session, room.clone(), drop),
     )
     .copy_only(true)

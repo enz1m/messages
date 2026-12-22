@@ -132,7 +132,7 @@ fn accounts(app: &App) -> Element<'_, Message> {
                 .align_y(iced::Alignment::Center),
                 Message::Open(Dialog::AccountSettings(account.id)),
             )
-            .row_height(52.0)
+            .row_height(52.0 + super::two_line_growth())
             .content_padding(8.0)
             .label(&account.label)
             .id_prefix(format!("messages-settings-account-{}", account.id));
