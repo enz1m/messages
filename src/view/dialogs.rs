@@ -42,11 +42,11 @@ pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> 
     let radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.dialog);
     let inset = enzui_iced_widgets::modal_surface::close_inset(radius);
     let header = container(enz_text(title).size(TextSize::Title3).width(Length::Fill))
-        .height(enzui_iced_widgets::modal_surface::CLOSE_CONTROL_SIZE)
+        .height(enzui_iced_widgets::modal_surface::close_control_size())
         .align_y(iced::Alignment::Center)
         .padding(
             iced::Padding::ZERO
-                .right(enzui_iced_widgets::modal_surface::CLOSE_CONTROL_SIZE + inset),
+                .right(enzui_iced_widgets::modal_surface::close_control_size() + inset),
         );
     let content = column![header, body].spacing(20);
     enz_modal_surface(content.into())
