@@ -86,7 +86,7 @@ impl App {
         focus
     }
 
-    pub(super) fn focus_composer_after_dialog(&mut self) -> Task<Message> {
+    pub(crate) fn focus_composer_after_dialog(&mut self) -> Task<Message> {
         self.close_dialog().chain(iced::advanced::widget::operate(
             enzui_iced_core::focus::focus_and_reveal_id(iced::advanced::widget::Id::new(
                 "messages-composer",

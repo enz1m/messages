@@ -2,6 +2,7 @@ mod about;
 mod app;
 #[cfg(feature = "center")]
 mod center;
+mod desktop_search;
 mod persistence;
 mod platform;
 mod view;
@@ -110,6 +111,7 @@ fn main() -> iced::Result {
                             }
                         };
                         app.instance = instance;
+                        app.serve_search();
                         app.publish_lifecycle();
                     }
                     (app, task)
@@ -132,6 +134,7 @@ fn main() -> iced::Result {
                             }
                         };
                         app.instance = instance;
+                        app.serve_search();
                         app.publish_lifecycle();
                     }
                     (app, task)

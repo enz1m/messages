@@ -6,17 +6,17 @@ use enzui_iced_agent::center::background::{
 use enzui_iced_agent::center::task_host::{TaskHost, TaskHostError};
 use enzui_iced_agent::center::{
     AppFunction, AppFunctionRegistry, AppMetadata, CenterFailure, CenterHost, CenterOutcome,
-    CenterProvision, CenterStatus, CenterTurn, ConnectorEvent, ConsentScope, FunctionRisk,
-    FunctionSpec, object_schema,
+    CenterProvision, CenterTurn, ConnectorEvent, ConsentScope, FunctionRisk, FunctionSpec,
+    object_schema,
 };
 use iced::{Subscription, Task, widget::text_editor};
-use messages_core::RoomKey;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use crate::app::{App, Message};
+use crate::desktop_search::room_id;
 
 pub(crate) const CENTER_APP_ID: &str = "dev.enzim.Messages";
 pub(crate) const LIST_LIMIT_MAX: usize = 50;
@@ -63,10 +63,6 @@ struct PrepareSendArgs {
     #[serde(default)]
     contact: Option<String>,
     body: String,
-}
-
-fn room_id(key: &RoomKey) -> String {
-    format!("{}::{}", key.account, key.room)
 }
 
 pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
@@ -412,9 +408,12 @@ impl BackgroundApp for Background {
         match message {
             BgMsg::App(msg) => {
                 if matches!(*msg, Message::Launched) {
-                    if !self.app.instance.drain::<()>(None).0.is_empty() {
+                    let chosen = self.app.instance.drain_searches::<()>(None).0;
+                    if !self.app.instance.drain::<()>(None).0.is_empty() || !chosen.is_empty() {
                         self.present = true;
                     }
+                    // Opened once there is a window.
+                    self.app.desktop_search.chosen.extend(chosen);
                     return Task::none();
                 }
                 let task = self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)));
@@ -449,13 +448,9 @@ impl BackgroundApp for Background {
         if self.app.loading || live_calls > 0 || self.tasks.has_work() {
             return Disposition::Working;
         }
-        let Some(host) = self.app.center.as_ref() else {
-            return Disposition::Exit;
-        };
-        match host.status() {
-            CenterStatus::Stopped(_) | CenterStatus::Disconnected(_) => Disposition::Exit,
-            _ => Disposition::Idle,
-        }
+        // Started for the desktop's Search, there may be no agent connection,
+        // and the answer still has to go out.
+        Disposition::Idle
     }
 
     fn wake_at(&self) -> Option<Instant> {
@@ -486,6 +481,7 @@ pub(crate) fn run_background(
     let (mut app, boot) = App::new();
     app.start_center();
     app.instance = instance;
+    app.serve_search();
     match run_background_loop(
         Background {
             app,

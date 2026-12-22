@@ -17,6 +17,8 @@ impl App {
         let selected_before = self.selected.clone();
         let reconcile = message.changes_transcript_content();
         let task = self.reduce(message);
+        let searched = self.open_searched();
+        self.refresh_desktop_search();
         self.present_notice();
         let transcript = self.maintain_transcript(selected_before != self.selected, reconcile);
         let avatars = self.save_avatars();
@@ -35,11 +37,11 @@ impl App {
         let stop = self.advance_stop();
         self.publish_lifecycle();
         browser_cleanup.chain(Task::batch([
-            task, call_ui, cleanup, stop, transcript, avatars,
+            task, searched, call_ui, cleanup, stop, transcript, avatars,
         ]))
     }
 
-    pub(super) fn reduce(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn reduce(&mut self, message: Message) -> Task<Message> {
         match message {
             #[cfg(feature = "center")]
             Message::Center(_) => {}
@@ -358,7 +360,9 @@ impl App {
             }
             Message::Launched => {
                 let (_, raise) = self.instance.drain(None);
-                return Task::batch([raise, self.lifecycle_wake()]);
+                let (chosen, show) = self.instance.drain_searches(None);
+                self.desktop_search.chosen.extend(chosen);
+                return Task::batch([raise, show, self.lifecycle_wake()]);
             }
             Message::ToggleSidebarOverflow => {
                 self.sidebar_overflow_open = !self.sidebar_overflow_open
