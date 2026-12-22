@@ -9,9 +9,6 @@ impl App {
         self.chooser_start.cancel();
         self.chooser
             .cancel(enzui_iced_widgets::file_chooser::CancelReason::Application);
-        if dialog == Dialog::Settings {
-            self.settings_drilled_in = false;
-        }
         self.cancel_service();
         self.new_request = None;
         self.new_busy = false;

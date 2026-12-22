@@ -157,7 +157,6 @@ impl App {
             {
                 self.notice = Some(reason.into());
                 self.settings_page = "devices".into();
-                self.settings_drilled_in = true;
                 let open = self.open_dialog(Dialog::Settings);
                 return Task::batch([open, self.device_event(super::devices::Event::Refresh)]);
             }

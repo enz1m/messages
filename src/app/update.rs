@@ -75,7 +75,6 @@ impl App {
             Message::ShowShortcuts => {
                 let task = self.open_dialog(Dialog::Settings);
                 self.settings_page = "shortcuts".into();
-                self.settings_drilled_in = true;
                 return task;
             }
             Message::ToggleBubblePicker(side) => {
@@ -277,14 +276,9 @@ impl App {
             Message::SettingsPage(page) => {
                 self.shortcut_armed = None;
                 self.settings_page = page;
-                self.settings_drilled_in = true;
                 if self.settings_page == "devices" {
                     return self.device_event(super::devices::Event::Refresh);
                 }
-                self.devices.stop();
-            }
-            Message::SettingsOverview => {
-                self.settings_drilled_in = false;
                 self.devices.stop();
             }
             Message::WindowResized(size) => {
