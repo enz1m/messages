@@ -14,7 +14,8 @@ pub(crate) mod transcript;
 
 use crate::platform::localization::{self as l10n, text};
 use enzui_iced_widgets::app_shell::{
-    ShellLayout, ShellTokens, SidebarHeader, enz_app_shell_with_geometry,
+    DEFAULT_SHELL_TITLEBAR_HEIGHT, ShellLayout, ShellTokens, SidebarHeader,
+    enz_app_shell_with_geometry,
 };
 use enzui_iced_widgets::avatar::{AvatarTokens, enz_avatar};
 use enzui_iced_widgets::button::{ButtonKind, ButtonSize, enz_button};
@@ -73,7 +74,9 @@ pub fn root(app: &App) -> Element<'_, Message> {
             .clamp(304.0, 340.0),
         sidebar_header: SidebarHeader::Inside,
         edge_inset: Some(app.themes.theme().spacing.space2),
-        titlebar_height: ShellTokens::inset_panes().titlebar_height + two_line_growth(),
+        titlebar_height: ShellTokens::inset_panes()
+            .titlebar_height
+            .max(DEFAULT_SHELL_TITLEBAR_HEIGHT + two_line_growth()),
         ..ShellTokens::inset_panes()
             .gap(app.themes.theme().spacing.space3)
             .radius(app.themes.theme().window_radius)
