@@ -446,7 +446,7 @@ fn account_page(app: &App, id: AccountId) -> Element<'_, Message> {
             enz_toolbar_icon("trash-2", Message::Open(Dialog::RemoveAccount(id)))
                 .id(WidgetId::from(format!("messages-account-{id}-remove")))
                 .aria_label(text("messages-remove-account"))
-                .tooltip(text("messages-remove-account"))
+                .tooltip("")
         ]
         .spacing(8),
     )

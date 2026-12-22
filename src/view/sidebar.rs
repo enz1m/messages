@@ -351,7 +351,7 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
                 .any(|account| account.id == id)
         }))
         .aria_label(text("messages-more-accounts"))
-        .tooltip(text("messages-more-accounts"))
+        .tooltip("")
         .relinquish_focus_while(open)
         .reclaim_focus_on_return((!open).then_some(token.clone()))
         .into_element();

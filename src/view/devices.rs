@@ -116,7 +116,7 @@ pub(super) fn view(app: &App) -> Element<'_, Message> {
         enz_toolbar_icon("refresh-cw", Message::Devices(Event::Refresh))
             .id(WidgetId::new("messages-devices-refresh"))
             .aria_label(text("messages-refresh-devices"))
-            .tooltip(text("messages-refresh-devices"))
+            .tooltip("")
             .enabled(!state.busy && !state.camera_on),
     ]
     .spacing(8)

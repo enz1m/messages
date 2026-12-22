@@ -168,7 +168,8 @@ fn titlebar(app: &App) -> Element<'_, Message> {
             bar = bar.leading(
                 enz_toolbar_icon("navigation.back", Message::Back)
                     .id(WidgetId::new("messages-back"))
-                    .aria_label(text("messages-back")),
+                    .aria_label(text("messages-back"))
+                    .tooltip(""),
             );
         }
         bar = bar

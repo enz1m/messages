@@ -145,15 +145,15 @@ pub(super) fn pane<'a>(
                 enz_toolbar_icon("chevron-up", Message::SearchStep(-1))
                     .id(WidgetId::new("messages-search-previous"))
                     .aria_label(text("messages-previous-match"))
-                    .tooltip(text("messages-previous-match")),
+                    .tooltip(""),
                 enz_toolbar_icon("chevron-down", Message::SearchStep(1))
                     .id(WidgetId::new("messages-search-next"))
                     .aria_label(text("messages-next-match"))
-                    .tooltip(text("messages-next-match")),
+                    .tooltip(""),
                 enz_toolbar_icon("x", Message::Search(String::new()))
                     .id(WidgetId::new("messages-search-clear"))
                     .aria_label(text("messages-clear-search"))
-                    .tooltip(text("messages-clear-search"))
+                    .tooltip("")
             ]
             .spacing(6)
             .padding(
@@ -179,7 +179,7 @@ pub(super) fn pane<'a>(
         .is_some_and(crate::app::history::Position::is_away_from_bottom)
     {
         iced::widget::float(
-            container(enzui_iced_widgets::tooltip::enz_tooltip(
+            container(
                 enz_button("", Message::JumpToBottom(room.key.clone()))
                     .icon("arrow-down")
                     .icon_position(enzui_iced_widgets::button::ButtonIconPosition::Only)
@@ -194,10 +194,9 @@ pub(super) fn pane<'a>(
                     .material(enzui_iced_theme::MaterialStyle::FlatFrosted)
                     .id(WidgetId::new("messages-jump-latest"))
                     .aria_label(text("messages-jump-latest"))
+                    .tooltip("")
                     .into_element(),
-                text("messages-jump-latest"),
-                iced::widget::tooltip::Position::Top,
-            ))
+            )
             .align_right(Length::Fill)
             .align_bottom(Length::Fill)
             .padding(
@@ -719,6 +718,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
                     enz_toolbar_icon("x", Message::ClearMessageSelection)
                         .id(WidgetId::new("messages-finish-selection"))
                         .aria_label(text("messages-finish-selection"))
+                        .tooltip("")
                 ]
                 .spacing(8)
                 .align_y(iced::Alignment::Center)
@@ -749,7 +749,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
         enz_toolbar_icon("smile", Message::TogglePopup(crate::app::Popup::Emoji))
             .id(iced::advanced::widget::Id::new("messages-emoji"))
             .aria_label(text("messages-insert-emoji"))
-            .tooltip(text("messages-emoji")),
+            .tooltip(""),
         crate::app::Popup::Emoji,
         enzui_iced_core::placement::Alignment::Start,
     );
@@ -766,7 +766,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
                 .get(Capability::AttachFiles)
                 .reason()
                 .map(str::to_owned)
-                .unwrap_or_else(|| text("messages-attach-files")),
+                .unwrap_or_default(),
         )
         .enabled(attachment_enabled);
     let attachment = iced::widget::mouse_area(attachment).interaction(if attachment_enabled {
@@ -811,11 +811,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
                 } else {
                     "messages-send-message"
                 }))
-                .tooltip(text(if app.editing.is_some() {
-                    "messages-save-edit"
-                } else {
-                    "messages-send-message"
-                }))
+                .tooltip("")
                 .enabled(send_enabled),
             )
             .interaction(if send_enabled {
@@ -866,7 +862,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
                     args.set("name", file.name.as_str());
                     l10n::text_with("messages-remove-file-named", &args)
                 })
-                .tooltip(text("messages-remove-file"))
+                .tooltip("")
         ]
         .spacing(8)
         .align_y(iced::Alignment::Center);
@@ -917,7 +913,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
                 enz_toolbar_icon("x", Message::CancelReply)
                     .id(WidgetId::new("messages-cancel-reply"))
                     .aria_label(text("messages-cancel-reply-or-edit"))
-                    .tooltip(text("messages-cancel"))
+                    .tooltip("")
             ]
             .spacing(8)
             .align_y(iced::Alignment::Center),

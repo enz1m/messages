@@ -284,7 +284,7 @@ fn detail_action<'a>(
             .id(WidgetId::new(id))
             .size(36.0, 18.0)
             .aria_label(label.clone())
-            .tooltip(label.clone()),
+            .tooltip(""),
         hint(label)
     ]
     .spacing(5)
