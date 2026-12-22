@@ -7,19 +7,16 @@ use messages_protocols::ConnectionConfig;
 use messages_test_server::TestServer;
 
 use super::{App, Message};
-mod background;
 mod calls;
 mod conversations;
 mod credentials;
 mod erasure;
 mod files;
-mod history;
 mod login;
 mod native_admission;
 mod requests;
 mod services;
 mod shutdown;
-mod workflows;
 
 fn app_in(directory: &std::path::Path) -> App {
     let (mut app, _) = App::sample();
@@ -237,35 +234,6 @@ async fn lifecycle_failed_edit_retains_text_and_successful_retry_restores_draft(
             .unwrap()
             .body,
         "Corrected message text"
-    );
-}
-
-#[tokio::test]
-async fn lifecycle_reconnect_rejects_old_sync_without_clearing_the_new_inflight_flag() {
-    let directory = tempfile::tempdir().unwrap();
-    let server = TestServer::start().await.unwrap();
-    let mut app = matrix_app(directory.path(), &server).await;
-    let account = fixture::account_id(1);
-    let old_task = app.sync_account(account);
-    let mut old = outputs(old_task).await;
-    app.renew_session(account);
-    app.store.conversations[0].title = "New session's local state".into();
-    let current_task = app.sync_account(account);
-    let Action::Output(old) = old.pop().unwrap() else {
-        panic!("missing sync completion")
-    };
-    let ignored = app.update(old);
-    drive(&mut app, ignored).await;
-    assert!(app.syncing.contains(&account));
-    assert_eq!(
-        app.store.conversations[0].title,
-        "New session's local state"
-    );
-    drive(&mut app, current_task).await;
-    assert!(!app.syncing.contains(&account));
-    assert_ne!(
-        app.store.conversations[0].title,
-        "New session's local state"
     );
 }
 

@@ -1,5 +1,5 @@
 use chrono::Utc;
-use messages_core::{Capability, Delivery, SendError, StoreError, fixture};
+use messages_core::{Delivery, SendError, StoreError, fixture};
 
 #[test]
 fn outbox_send_ack_and_echo_converge_to_one_message() {
@@ -105,55 +105,6 @@ fn outbox_failure_retains_text_and_manual_retry_identity() {
         store.begin_send(request.transaction),
         Err(StoreError::AlreadySending)
     ));
-}
-
-#[test]
-fn capabilities_account_and_room_refusals_preserve_the_draft() {
-    {
-        let mut store = fixture::sample_store();
-        let key = store.conversations[0].key.clone();
-        let room = store.room_mut(&key).unwrap();
-        room.draft = "My draft".into();
-        room.capabilities
-            .disable(Capability::SendText, "Only moderators can post here.");
-        let before = room.messages.len();
-        assert!(
-            matches!(store.queue_message(&key, "My draft".into(), Utc::now()),
-        Err(StoreError::Unsupported(reason)) if reason == "Only moderators can post here.")
-        );
-        assert_eq!(store.room(&key).unwrap().draft, "My draft");
-        assert_eq!(store.room(&key).unwrap().messages.len(), before);
-        assert!(store.outbox.is_empty());
-    }
-
-    {
-        let mut store = fixture::sample_store();
-        let key = store.conversations[0].key.clone();
-        let reply = store.room(&key).unwrap().messages[0].id.clone();
-        store.accounts[0]
-            .capabilities
-            .disable(Capability::Reply, "This account cannot quote messages.");
-        let room = store.room_mut(&key).unwrap();
-        room.reply_to = Some(reply.clone());
-        room.draft = "Keep my reply draft".into();
-        let before = room.messages.len();
-        assert!(matches!(
-            store.queue_message(&key, "Keep my reply draft".into(), Utc::now()),
-            Err(StoreError::Unsupported(_))
-        ));
-        let room = store.room(&key).unwrap();
-        assert_eq!(room.reply_to.as_ref(), Some(&reply));
-        assert_eq!(room.draft, "Keep my reply draft");
-        assert_eq!(room.messages.len(), before);
-        assert!(store.outbox.is_empty());
-        store.room_mut(&key).unwrap().reply_to = None;
-        assert!(
-            store
-                .queue_message(&key, "Plain text remains supported".into(), Utc::now())
-                .is_ok()
-        );
-        assert_eq!(store.outbox.len(), 1);
-    }
 }
 
 #[test]

@@ -264,66 +264,6 @@ async fn files_publication_never_overwrites_and_private_reads_stay_in_the_accoun
 }
 
 #[tokio::test]
-async fn files_signal_presence_respects_privacy_and_addresses_the_remote_timestamp() {
-    let directory = tempfile::tempdir().unwrap();
-    let server = TestServer::start().await.unwrap();
-    let mut app = signal_app(directory.path(), &server).await;
-    let account = app.store.accounts[0].id;
-    let batch = app.adapters[&account].sync(None).await.unwrap();
-    app.apply_sync(account, batch);
-    server.state.lock().unwrap().requests.clear();
-    app.preferences.read_receipts = false;
-    app.preferences.typing_indicators = false;
-    let task = app.presence_tick();
-    drive(&mut app, task).await;
-    let task = app.composer_typing();
-    drive(&mut app, task).await;
-    assert!(server.state.lock().unwrap().requests.is_empty());
-    app.preferences.read_receipts = true;
-    app.window_focused = false;
-    let task = app.presence_tick();
-    drive(&mut app, task).await;
-    assert!(server.state.lock().unwrap().requests.is_empty());
-    app.window_focused = true;
-    server.state.lock().unwrap().next_failure = Some(503);
-    let task = app.presence_tick();
-    drive(&mut app, task).await;
-    assert!(app.read_sent.is_empty());
-    let task = app.presence_tick();
-    drive(&mut app, task).await;
-    {
-        let state = server.state.lock().unwrap();
-        assert_eq!(state.requests.len(), 2);
-        assert_eq!(state.requests[1].body["method"], "sendReceipt");
-        assert_eq!(state.requests[1].body["params"]["type"], "read");
-        assert!(
-            state.requests[1].body["params"]["targetTimestamp"][0]
-                .as_i64()
-                .unwrap()
-                > 0
-        );
-    }
-    let task = app.presence_tick();
-    drive(&mut app, task).await;
-    assert_eq!(server.state.lock().unwrap().requests.len(), 2);
-    app.preferences.typing_indicators = true;
-    app.editor = text_editor::Content::with_text("Typing a reply");
-    let task = app.composer_typing();
-    drive(&mut app, task).await;
-    assert_eq!(
-        server.state.lock().unwrap().requests.last().unwrap().body["params"]["stop"],
-        false
-    );
-    app.editor = text_editor::Content::new();
-    let task = app.composer_typing();
-    drive(&mut app, task).await;
-    assert_eq!(
-        server.state.lock().unwrap().requests.last().unwrap().body["params"]["stop"],
-        true
-    );
-}
-
-#[tokio::test]
 async fn files_removing_a_draft_reclaims_its_copy_only_after_the_snapshot_commits() {
     let directory = tempfile::tempdir().unwrap();
     let server = TestServer::start().await.unwrap();

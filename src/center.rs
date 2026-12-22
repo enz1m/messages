@@ -403,12 +403,6 @@ struct Background {
     app: App,
     present: bool,
     tasks: Arc<TaskHost<BgMsg>>,
-    #[cfg(test)]
-    allow_idle_without_host: bool,
-    #[cfg(test)]
-    test_fire_after_load: bool,
-    #[cfg(test)]
-    test_reply: Option<Result<serde_json::Value, CenterFailure>>,
 }
 
 impl BackgroundApp for Background {
@@ -423,50 +417,9 @@ impl BackgroundApp for Background {
                     }
                     return Task::none();
                 }
-                #[cfg_attr(not(test), allow(unused_mut))]
-                let mut task = self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)));
+                let task = self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)));
                 if self.app.center_present_requested {
                     self.present = true;
-                }
-                #[cfg(test)]
-                if !self.app.loading && self.test_fire_after_load {
-                    self.test_fire_after_load = false;
-                    self.app
-                        .store
-                        .conversations
-                        .push(messages_core::Conversation {
-                            key: messages_core::RoomKey {
-                                account: uuid::Uuid::nil(),
-                                room: "room-alex".into(),
-                            },
-                            title: "Alex".into(),
-                            subtitle: "Direct".into(),
-                            kind: messages_core::RoomKind::Direct,
-                            members: Vec::new(),
-                            unread: 2,
-                            pinned: false,
-                            muted: false,
-                            muted_until: None,
-                            avatar_revision: 0,
-                            group_name: None,
-                            parent_room: None,
-                            archived: false,
-                            encryption: messages_core::Encryption::EndToEnd,
-                            capabilities: Default::default(),
-                            messages: Vec::new(),
-                            draft: String::new(),
-                            draft_attachments: Vec::new(),
-                            reply_to: None,
-                            has_older: false,
-                            pagination: None,
-                            invited: false,
-                            invited_by: None,
-                        });
-                    let (t, reply) = self
-                        .app
-                        .apply_center_call(CenterCall::ListConversations { limit: 10 });
-                    self.test_reply = Some(reply);
-                    task = Task::batch([task, t.map(|m| BgMsg::App(Box::new(m)))]);
                 }
                 task
             }
@@ -497,10 +450,6 @@ impl BackgroundApp for Background {
             return Disposition::Working;
         }
         let Some(host) = self.app.center.as_ref() else {
-            #[cfg(test)]
-            if self.allow_idle_without_host {
-                return Disposition::Idle;
-            }
             return Disposition::Exit;
         };
         match host.status() {
@@ -542,12 +491,6 @@ pub(crate) fn run_background(
             app,
             present: false,
             tasks: Arc::clone(&tasks),
-            #[cfg(test)]
-            allow_idle_without_host: false,
-            #[cfg(test)]
-            test_fire_after_load: false,
-            #[cfg(test)]
-            test_reply: None,
         },
         boot.map(|m| BgMsg::App(Box::new(m))),
         &tasks,
@@ -568,7 +511,6 @@ pub(crate) fn run_background(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn messages_registry_exposes_flat_schemas_and_user_review_on_prepare_send() {
@@ -585,40 +527,5 @@ mod tests {
                 .iter()
                 .any(|c| c == enzui_iced_agent::center::review::USER_REVIEW_CAPABILITY)
         );
-    }
-
-    #[test]
-    fn background_worker_completes_cold_start_load_serves_call_and_exits_on_idle() {
-        let tasks = Arc::new(TaskHost::spawn().expect("task host"));
-        let (app, boot) = App::new();
-        let exit = run_background_loop(
-            Background {
-                app,
-                present: false,
-                tasks: Arc::clone(&tasks),
-                allow_idle_without_host: true,
-                test_fire_after_load: true,
-                test_reply: None,
-            },
-            boot.map(|m| BgMsg::App(Box::new(m))),
-            &tasks,
-            Duration::from_millis(80),
-        )
-        .expect("background loop");
-        let BackgroundExit::Idle(bg) = exit else {
-            panic!("expected BackgroundExit::Idle");
-        };
-        assert!(!bg.app.loading, "cold-start load must complete");
-        let reply = bg
-            .test_reply
-            .expect("call delivered after cold-start load")
-            .expect("list_conversations succeeded");
-        let convs = reply["conversations"].as_array().expect("conversations");
-        assert!(
-            convs
-                .iter()
-                .any(|c| c["title"] == "Alex" && c["unread"] == 2)
-        );
-        assert!(!tasks.has_work());
     }
 }

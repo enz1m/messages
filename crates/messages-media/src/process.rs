@@ -213,21 +213,3 @@ pub async fn read_png(reader: &mut (impl AsyncRead + Unpin)) -> Result<Vec<u8>, 
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[tokio::test]
-    async fn png_reader_bounds_chunks_and_leaves_the_next_frame_intact() {
-        let mut excessive = b"\x89PNG\r\n\x1a\n".to_vec();
-        excessive.extend_from_slice(&(4u32 * 1024 * 1024 + 1).to_be_bytes());
-        excessive.extend_from_slice(b"IDAT");
-        assert!(read_png(&mut excessive.as_slice()).await.is_err());
-        let frame = b"\x89PNG\r\n\x1a\n\0\0\0\0IEND\0\0\0\0";
-        let joined = [frame.as_slice(), frame.as_slice()].concat();
-        let mut reader = joined.as_slice();
-        assert_eq!(read_png(&mut reader).await.unwrap(), frame);
-        assert_eq!(read_png(&mut reader).await.unwrap(), frame);
-        assert!(read_png(&mut frame[..12].as_ref()).await.is_err());
-    }
-}

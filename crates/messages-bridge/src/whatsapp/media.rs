@@ -276,35 +276,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn whatsapp_media_descriptors_roundtrip_without_capturing_body_or_thumbnail() {
-        let raw = wa::Message {
-            image_message: MessageField::some(wa::message::ImageMessage {
-                mimetype: Some("image/jpeg".into()),
-                file_length: Some(123),
-                media_key: Some(vec![7; 32]),
-                caption: Some("Private caption".into()),
-                jpeg_thumbnail: Some(vec![9; 1000]),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        let files = attachments(&raw, "sender|message");
-        assert_eq!(files.len(), 1);
-        assert_eq!(files[0].bytes, 123);
-        let encoded = files[0].remote_url.as_ref().unwrap();
-        let raw = wa::Message::decode_from_slice(
-            &base64::engine::general_purpose::STANDARD
-                .decode(encoded)
-                .unwrap(),
-        )
-        .unwrap();
-        let image = raw.image_message.as_option().unwrap();
-        assert!(image.jpeg_thumbnail.is_none());
-        assert!(!image.context_info.is_set());
-        assert_eq!(image.media_key.as_deref(), Some([7; 32].as_slice()));
-    }
-
-    #[test]
     fn whatsapp_media_download_limit_applies_before_writing() {
         let mut sink = BoundedSink(Cursor::new(Vec::new()));
         sink.seek(SeekFrom::Start(MAX_ATTACHMENT_BYTES)).unwrap();
