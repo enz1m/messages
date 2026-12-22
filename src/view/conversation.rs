@@ -274,6 +274,8 @@ pub(super) fn bubble<'a>(
                 .kind(ButtonKind::Quiet),
         );
     }
+    let text_scale = enzui_iced_theme::text_scale::effective();
+    let reaction_height = text_scale.apply_px(22.0);
     let mut reactions = row![].spacing(0);
     for reaction in &message.reactions {
         reactions = reactions.push(
@@ -294,9 +296,9 @@ pub(super) fn bubble<'a>(
             )))
             .kind(ButtonKind::Quiet)
             .size_tokens(enzui_iced_widgets::tokens::ButtonSizeTokens {
-                height: 22.0,
+                height: reaction_height,
                 padding_x: 3.0,
-                text_size: 12.0,
+                text_size: text_scale.apply_px(12.0),
                 radius: enzui_iced_theme::text_defaults::shape_radius(|s| s.button),
                 ..ButtonSize::Sm.tokens()
             })
@@ -309,11 +311,9 @@ pub(super) fn bubble<'a>(
     }
     let bubble = enz_chat_bubble(body, role)
         .tokens(ChatBubbleTokens {
-            footnote_gap: if message.reactions.is_empty() {
-                3.0
-            } else {
-                14.0
-            },
+            footnote_gap: 3.0,
+            // Reactions cover the bubble's lower padding.
+            reaction_overhang: reaction_height - 8.0,
             ..bubble_tokens(app)
         })
         .author(message.sender_name.as_str())
@@ -591,26 +591,6 @@ pub(super) fn bubble<'a>(
     } else {
         content
     };
-    let content: Element<'_, Message> = if message.reactions.is_empty() {
-        content
-    } else {
-        iced::widget::stack![
-            content,
-            iced::widget::float(
-                container(reactions)
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_y(iced::alignment::Vertical::Bottom)
-                    .align_x(if message.own {
-                        iced::alignment::Horizontal::Left
-                    } else {
-                        iced::alignment::Horizontal::Right
-                    })
-            )
-            .translate(|_, _| iced::Vector::new(0.0, 24.0))
-        ]
-        .into()
-    };
     let content = super::picker::anchored(
         app,
         content,
@@ -622,6 +602,11 @@ pub(super) fn bubble<'a>(
         },
     );
     let bubble = bubble.custom_body(content, body.to_owned());
+    let bubble = if message.reactions.is_empty() {
+        bubble
+    } else {
+        bubble.reactions(reactions)
+    };
     let bubble: Element<'_, Message> = if app.selected_messages.is_empty() {
         bubble.into_element()
     } else {
