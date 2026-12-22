@@ -312,7 +312,8 @@ impl App {
                         .conversations
                         .iter()
                         .position(|room| room_id(&room.key) == cid)
-                } else if let Some(name) = contact.as_deref().map(str::trim).filter(|s| !s.is_empty())
+                } else if let Some(name) =
+                    contact.as_deref().map(str::trim).filter(|s| !s.is_empty())
                 {
                     let matches: Vec<usize> = self
                         .store
@@ -347,7 +348,10 @@ impl App {
                 let Some(idx) = idx else {
                     return (
                         Task::none(),
-                        Err(CenterFailure::new("not_found", "no matching conversation found")),
+                        Err(CenterFailure::new(
+                            "not_found",
+                            "no matching conversation found",
+                        )),
                     );
                 };
                 let room = &mut self.store.conversations[idx];
@@ -427,32 +431,35 @@ impl BackgroundApp for Background {
                 #[cfg(test)]
                 if !self.app.loading && self.test_fire_after_load {
                     self.test_fire_after_load = false;
-                    self.app.store.conversations.push(messages_core::Conversation {
-                        key: messages_core::RoomKey {
-                            account: uuid::Uuid::nil(),
-                            room: "room-alex".into(),
-                        },
-                        title: "Alex".into(),
-                        subtitle: "Direct".into(),
-                        kind: messages_core::RoomKind::Direct,
-                        members: Vec::new(),
-                        unread: 2,
-                        pinned: false,
-                        muted: false,
-                        muted_until: None,
-                        avatar_revision: 0,
-                        group_name: None,
-                        parent_room: None,
-                        archived: false,
-                        encryption: messages_core::Encryption::EndToEnd,
-                        capabilities: Default::default(),
-                        messages: Vec::new(),
-                        draft: String::new(),
-                        draft_attachments: Vec::new(),
-                        reply_to: None,
-                        has_older: false,
-                        pagination: None,
-                    });
+                    self.app
+                        .store
+                        .conversations
+                        .push(messages_core::Conversation {
+                            key: messages_core::RoomKey {
+                                account: uuid::Uuid::nil(),
+                                room: "room-alex".into(),
+                            },
+                            title: "Alex".into(),
+                            subtitle: "Direct".into(),
+                            kind: messages_core::RoomKind::Direct,
+                            members: Vec::new(),
+                            unread: 2,
+                            pinned: false,
+                            muted: false,
+                            muted_until: None,
+                            avatar_revision: 0,
+                            group_name: None,
+                            parent_room: None,
+                            archived: false,
+                            encryption: messages_core::Encryption::EndToEnd,
+                            capabilities: Default::default(),
+                            messages: Vec::new(),
+                            draft: String::new(),
+                            draft_attachments: Vec::new(),
+                            reply_to: None,
+                            has_older: false,
+                            pagination: None,
+                        });
                     let (t, reply) = self
                         .app
                         .apply_center_call(CenterCall::ListConversations { limit: 10 });
@@ -605,7 +612,11 @@ mod tests {
             .expect("call delivered after cold-start load")
             .expect("list_conversations succeeded");
         let convs = reply["conversations"].as_array().expect("conversations");
-        assert!(convs.iter().any(|c| c["title"] == "Alex" && c["unread"] == 2));
+        assert!(
+            convs
+                .iter()
+                .any(|c| c["title"] == "Alex" && c["unread"] == 2)
+        );
         assert!(!tasks.has_work());
     }
 }
