@@ -344,3 +344,10 @@ messages-notice-copy-failed = Не удалось скопировать соо�
 
 messages-chooser-attach-files = Прикрепить файлы
 messages-chooser-save-attachment = Сохранить вложение
+messages-invite-badge = Приглашение
+messages-room-invitation = Приглашение в комнату
+messages-invited-by = Приглашение от { $sender }
+messages-invite-description = Вас пригласили в эту комнату.
+messages-invite-description-by = { $sender } приглашает вас в эту комнату.
+messages-invite-accept = Принять
+messages-invite-decline = Отклонить

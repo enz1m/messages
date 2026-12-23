@@ -344,3 +344,10 @@ messages-notice-copy-failed = 无法复制消息：{ $error }
 
 messages-chooser-attach-files = 附加文件
 messages-chooser-save-attachment = 保存附件
+messages-invite-badge = 邀请
+messages-room-invitation = 聊天室邀请
+messages-invited-by = { $sender } 的邀请
+messages-invite-description = 您被邀请加入此聊天室。
+messages-invite-description-by = { $sender } 邀请您加入此聊天室。
+messages-invite-accept = 接受
+messages-invite-decline = 拒绝

@@ -344,3 +344,10 @@ messages-notice-copy-failed = संदेश कॉपी नहीं कि�
 
 messages-chooser-attach-files = फ़ाइलों को संलग्न करें
 messages-chooser-save-attachment = अनुलग्नक सहेजें
+messages-invite-badge = आमंत्रण
+messages-room-invitation = रूम का आमंत्रण
+messages-invited-by = { $sender } का आमंत्रण
+messages-invite-description = आपको इस रूम में शामिल होने के लिए आमंत्रित किया गया है।
+messages-invite-description-by = { $sender } ने आपको इस रूम में शामिल होने के लिए आमंत्रित किया है।
+messages-invite-accept = स्वीकार करें
+messages-invite-decline = अस्वीकार करें

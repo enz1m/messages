@@ -344,3 +344,10 @@ messages-notice-copy-failed = Tidak dapat menyalin pesan: { $error }
 
 messages-chooser-attach-files = Lampirkan file
 messages-chooser-save-attachment = Simpan lampiran
+messages-invite-badge = Undangan
+messages-room-invitation = Undangan ke ruang
+messages-invited-by = Diundang oleh { $sender }
+messages-invite-description = Anda diundang untuk bergabung ke ruang ini.
+messages-invite-description-by = { $sender } mengundang Anda untuk bergabung ke ruang ini.
+messages-invite-accept = Terima
+messages-invite-decline = Tolak

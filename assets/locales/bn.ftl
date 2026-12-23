@@ -344,3 +344,10 @@ messages-notice-copy-failed = বার্তাটি অনুলিপি ক
 
 messages-chooser-attach-files = ফাইল সংযুক্ত করুন
 messages-chooser-save-attachment = সংযুক্তি সংরক্ষণ করুন
+messages-invite-badge = আমন্ত্রণ
+messages-room-invitation = রুমের আমন্ত্রণ
+messages-invited-by = { $sender }-এর আমন্ত্রণ
+messages-invite-description = আপনাকে এই রুমে যোগ দিতে আমন্ত্রণ জানানো হয়েছে।
+messages-invite-description-by = { $sender } আপনাকে এই রুমে যোগ দিতে আমন্ত্রণ জানিয়েছেন।
+messages-invite-accept = গ্রহণ করুন
+messages-invite-decline = প্রত্যাখ্যান করুন

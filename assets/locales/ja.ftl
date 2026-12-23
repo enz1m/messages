@@ -344,3 +344,10 @@ messages-notice-copy-failed = メッセージをコピーできませんでし�
 
 messages-chooser-attach-files = ファイルを添付する
 messages-chooser-save-attachment = 添付ファイルを保存する
+messages-invite-badge = 招待
+messages-room-invitation = ルームへの招待
+messages-invited-by = { $sender }からの招待
+messages-invite-description = このルームに招待されています。
+messages-invite-description-by = { $sender }がこのルームに招待しています。
+messages-invite-accept = 承諾
+messages-invite-decline = 辞退
