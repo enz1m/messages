@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.22 — 2026-12-23
+
+- A chat opens at its newest message.
+- Reactions have a pill of their own and stay inside the chat.
+- Accept or decline invitations to Matrix rooms.
+- An account's settings open inside Settings.
+- Search on the desktop also finds chats by name.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
 ## Unreleased
 
 - The desktop's Search finds chats by name and can open one with your text ready to send. Message text is never shown there, and Settings › Search can turn it off.
