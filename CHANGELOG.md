@@ -4,6 +4,7 @@
 
 - The desktop's Search finds chats by name and can open one with your text ready to send. Message text is never shown there, and Settings › Search can turn it off.
 - Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
+- Reactions sit on a small pill of their own at the edge of the bubble.
 
 ## 0.1.21 — 2026-12-22
 

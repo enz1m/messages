@@ -275,38 +275,44 @@ pub(super) fn bubble<'a>(
     }
     let text_scale = enzui_iced_theme::text_scale::effective();
     let reaction_height = text_scale.apply_px(22.0);
-    let mut reactions = row![].spacing(0);
+    let reaction_radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.button);
+    let reaction_backing = app.themes.theme().palette.background;
+    let mut reactions = row![].spacing(4);
     for reaction in &message.reactions {
-        reactions = reactions.push(
-            enz_button(
-                format!("{} {}", reaction.emoji, l10n::format_number(reaction.count)),
-                Message::Action(
-                    room.key.clone(),
-                    MessageAction::React {
-                        message: message.clone(),
-                        emoji: reaction.emoji.clone(),
-                        remove: reaction.own,
-                    },
-                ),
-            )
-            .id(WidgetId::from(format!(
-                "messages-reaction-{}-{}-{}-{}",
-                room.key.account, room.key.room, message.id, reaction.emoji
-            )))
-            .kind(ButtonKind::Quiet)
-            .size_tokens(enzui_iced_widgets::tokens::ButtonSizeTokens {
-                height: reaction_height,
-                padding_x: 3.0,
-                text_size: text_scale.apply_px(12.0),
-                radius: enzui_iced_theme::text_defaults::shape_radius(|s| s.button),
-                ..ButtonSize::Sm.tokens()
-            })
-            .enabled(
-                app.store
-                    .capabilities(&room.key)
-                    .supports(Capability::React),
+        let button = enz_button(
+            format!("{} {}", reaction.emoji, l10n::format_number(reaction.count)),
+            Message::Action(
+                room.key.clone(),
+                MessageAction::React {
+                    message: message.clone(),
+                    emoji: reaction.emoji.clone(),
+                    remove: reaction.own,
+                },
             ),
+        )
+        .id(WidgetId::from(format!(
+            "messages-reaction-{}-{}-{}-{}",
+            room.key.account, room.key.room, message.id, reaction.emoji
+        )))
+        .kind(ButtonKind::Secondary)
+        .size_tokens(enzui_iced_widgets::tokens::ButtonSizeTokens {
+            height: reaction_height,
+            padding_x: text_scale.apply_px(7.0),
+            text_size: text_scale.apply_px(12.0),
+            radius: reaction_radius,
+            ..ButtonSize::Sm.tokens()
+        })
+        .enabled(
+            app.store
+                .capabilities(&room.key)
+                .supports(Capability::React),
         );
+        // The button's fill is translucent, and it overlaps the bubble.
+        reactions = reactions.push(container(button).style(move |_| container::Style {
+            background: Some(reaction_backing.into()),
+            border: iced::border::rounded(reaction_radius),
+            ..Default::default()
+        }));
     }
     let bubble = enz_chat_bubble(body, role)
         .tokens(ChatBubbleTokens {
