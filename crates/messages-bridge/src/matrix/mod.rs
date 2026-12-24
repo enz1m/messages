@@ -12,6 +12,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use futures_util::FutureExt;
 use matrix_sdk::{Client, config::SyncSettings};
 use messages_core::{Capabilities, Capability, Conversation, Encryption, RoomKey, RoomKind};
 use messages_protocols::bridge::{API_VERSION, BridgeStatus};
@@ -118,6 +119,8 @@ impl Matrix {
             .homeserver_url(homeserver)
             .sqlite_store(directory.join("sdk"), Some(&key))
             .handle_refresh_tokens()
+            // Messages keeps its own history; a second copy could only fail the sync.
+            .with_event_cache(false)
             .with_encryption_settings(matrix_sdk::encryption::EncryptionSettings {
                 backup_download_strategy:
                     matrix_sdk::encryption::BackupDownloadStrategy::AfterDecryptionFailure,
@@ -170,8 +173,8 @@ impl Matrix {
             tokio::select! { _ = notified => {}, _ = shutdown.changed() => return Ok(()) }
         }
         tokio::select! {
-            result = self.sync(shutdown.clone()) => result,
-            result = self.receive_keys(shutdown) => result,
+            result = self.sync(shutdown.clone()).boxed() => result,
+            result = self.receive_keys(shutdown).boxed() => result,
         }
     }
 
