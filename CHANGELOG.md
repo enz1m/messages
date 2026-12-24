@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.23 — 2026-12-24
+
+- Newer Matrix encryption library with security fixes. Your accounts, encryption keys and chats stay as they are.
+
 ## 0.1.22 — 2026-12-23
 
 - A chat opens at its newest message.
