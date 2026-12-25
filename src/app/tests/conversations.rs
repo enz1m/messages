@@ -205,3 +205,26 @@ async fn matrix_room_invitations_are_shown_and_can_be_accepted_or_declined() {
     assert_eq!(left.lock().unwrap().as_slice(), ["!decline:example.test"]);
     assert!(app.store.room(&decline_key).is_none());
 }
+
+#[tokio::test]
+async fn a_sync_that_repeats_the_last_one_is_not_saved_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await.unwrap();
+    let mut app = files::signal_app(directory.path(), &server).await;
+    let key = app.selected.clone().unwrap();
+    let mut room = app.store.room(&key).unwrap().clone();
+    let mut sync = |room: &messages_core::Conversation| {
+        let mut batch = SyncBatch {
+            conversations: vec![room.clone()],
+            ..Default::default()
+        };
+        batch.fingerprint = crate::app::sync::fingerprint(&batch);
+        let before = app.revision;
+        app.apply_sync(key.account, batch);
+        app.revision != before
+    };
+    assert!(sync(&room));
+    assert!(!sync(&room));
+    room.title = "Renamed".into();
+    assert!(sync(&room));
+}

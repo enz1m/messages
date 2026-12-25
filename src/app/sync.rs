@@ -16,6 +16,34 @@ pub fn temporary(error: &AdapterError) -> bool {
     )
 }
 
+/// Tells a batch that repeats the last one apart from a new one. `None` for a batch with events,
+/// which count each time.
+pub fn fingerprint(batch: &SyncBatch) -> Option<u64> {
+    use std::{fmt::Write, hash::Hasher};
+    struct Digest(std::hash::DefaultHasher);
+    impl Write for Digest {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            self.0.write(text.as_bytes());
+            Ok(())
+        }
+    }
+    let events = !batch.messages.is_empty()
+        || !batch.changes.is_empty()
+        || !batch.device_reads.is_empty()
+        || !batch.removed_rooms.is_empty();
+    if events {
+        return None;
+    }
+    let mut digest = Digest(std::hash::DefaultHasher::new());
+    write!(
+        digest,
+        "{:?}",
+        (&batch.user_id, &batch.conversations, &batch.read_through)
+    )
+    .ok()?;
+    Some(digest.0.finish())
+}
+
 impl App {
     pub(super) fn sync_due(&self, account: AccountId) -> bool {
         self.sync_retry

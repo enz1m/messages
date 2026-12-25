@@ -275,7 +275,11 @@ impl App {
         let session = self.session(id);
         self.track_job(
             super::jobs::Kind::Sync,
-            async move { adapter.sync(cursor.as_deref()).await },
+            async move {
+                let mut batch = adapter.sync(cursor.as_deref()).await?;
+                batch.fingerprint = super::sync::fingerprint(&batch);
+                Ok(batch)
+            },
             move |result| session.wrap(Message::Synced(id, result)),
         )
     }
@@ -302,6 +306,12 @@ impl App {
             self.changed();
             return;
         }
+        // Helpers send every chat again each time. Only something new is worth saving.
+        let mut changed = batch.fingerprint.is_none()
+            || self.sync_fingerprints.get(&id).copied() != batch.fingerprint;
+        if let Some(fingerprint) = batch.fingerprint {
+            self.sync_fingerprints.insert(id, fingerprint);
+        }
         if let Some(cursor) = batch.cursor {
             self.cursors.insert(id, cursor);
         }
@@ -311,6 +321,7 @@ impl App {
             .iter_mut()
             .find(|account| account.id == id)
         {
+            changed |= account.connection != ConnectionState::Online;
             account.connection = ConnectionState::Online;
             if let Some(user) = batch.user_id {
                 if let Some(config) = self
@@ -475,7 +486,9 @@ impl App {
         self.notify_unread(id);
         self.clear_connection_notice(self.session(id));
         self.admit_call_invites(id, batch.calls);
-        self.changed();
+        if changed {
+            self.changed();
+        }
     }
     fn merge_live_messages(
         &mut self,

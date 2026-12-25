@@ -108,6 +108,8 @@ pub struct SyncBatch {
     pub device_reads: Vec<messages_core::DeviceRead>,
     pub read_through: Vec<(RoomKey, i64)>,
     pub removed_rooms: Vec<RoomKey>,
+    /// Equal for two batches with the same contents, when the caller computed it.
+    pub fingerprint: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

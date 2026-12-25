@@ -458,6 +458,8 @@ pub struct App {
     pub cursors: HashMap<AccountId, String>,
     pub syncing: HashSet<AccountId>,
     pub sync_retry: HashMap<AccountId, sync::Retry>,
+    /// What each account's last sync contained.
+    sync_fingerprints: HashMap<AccountId, u64>,
     pub loading: bool,
     pub persistence_blocked: bool,
     pub revision: u64,
@@ -632,6 +634,7 @@ impl App {
             cursors: HashMap::new(),
             syncing: HashSet::new(),
             sync_retry: HashMap::new(),
+            sync_fingerprints: HashMap::new(),
             loading: true,
             persistence_blocked: false,
             revision: 0,
