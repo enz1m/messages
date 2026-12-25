@@ -26,6 +26,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.24" date="2026-12-26">
+      <description><p>Messages opens faster with many saved conversations. Accounts connect only while a window is open, and reconnect by themselves when their helper stops. Signal messages received just before a connection error are kept. Send a message again by hand when it was not confirmed.</p></description>
+    </release>
     <release version="0.1.23" date="2026-12-24">
       <description><p>Newer Matrix encryption library with security fixes. Your accounts, encryption keys and chats stay as they are.</p></description>
     </release>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.24 — 2026-12-26
+
+- Messages opens faster with many saved conversations.
+- Accounts connect only while a window is open, and reconnect by themselves when their helper stops.
+- Signal messages received just before a connection error are kept.
+- Send a message again by hand when it was not confirmed.
+
 ## 0.1.23 — 2026-12-24
 
 - Newer Matrix encryption library with security fixes. Your accounts, encryption keys and chats stay as they are.
