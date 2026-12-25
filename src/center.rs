@@ -200,6 +200,24 @@ impl App {
             })
     }
 
+    pub(crate) fn background_subscription(&self) -> Subscription<Message> {
+        self.background_tasks
+            .as_ref()
+            .map_or_else(Subscription::none, |tasks| {
+                tasks.subscription(1, |result| result.unwrap_or(Message::BackgroundTaskRefused))
+            })
+    }
+
+    /// Continues the windowless process in its first window.
+    pub(crate) fn present_task(&mut self) -> Task<Message> {
+        self.windowless = false;
+        let deferred = self
+            .background_tasks
+            .as_ref()
+            .map_or_else(Task::none, |tasks| tasks.take_deferred());
+        Task::batch([deferred, self.restore_accounts()])
+    }
+
     pub(crate) fn center_event(&mut self, event: ConnectorEvent) -> Task<Message> {
         let Some(host) = self.center.as_mut() else {
             return Task::none();
@@ -389,54 +407,37 @@ impl App {
     }
 }
 
-#[derive(Clone, Debug)]
-enum BgMsg {
-    App(Box<Message>),
-    TaskRefused,
-}
-
 struct Background {
     app: App,
     present: bool,
-    tasks: Arc<TaskHost<BgMsg>>,
+    tasks: Arc<TaskHost<Message>>,
 }
 
 impl BackgroundApp for Background {
-    type Message = BgMsg;
+    type Message = Message;
 
-    fn update(&mut self, message: BgMsg) -> Task<BgMsg> {
-        match message {
-            BgMsg::App(msg) => {
-                if matches!(*msg, Message::Launched) {
-                    let chosen = self.app.instance.drain_searches::<()>(None).0;
-                    if !self.app.instance.drain::<()>(None).0.is_empty() || !chosen.is_empty() {
-                        self.present = true;
-                    }
-                    // Opened once there is a window.
-                    self.app.desktop_search.chosen.extend(chosen);
-                    return Task::none();
-                }
-                let task = self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)));
-                if self.app.center_present_requested {
-                    self.present = true;
-                }
-                task
+    fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(message, Message::Launched) {
+            let chosen = self.app.instance.drain_searches::<()>(None).0;
+            if !self.app.instance.drain::<()>(None).0.is_empty() || !chosen.is_empty() {
+                self.present = true;
             }
-            BgMsg::TaskRefused => Task::none(),
+            // Opened once there is a window.
+            self.app.desktop_search.chosen.extend(chosen);
+            return Task::none();
         }
+        let task = self.app.update(message);
+        if self.app.center_present_requested {
+            self.present = true;
+        }
+        task
     }
 
-    fn subscription(&self) -> Subscription<BgMsg> {
+    fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
-            self.app
-                .center_subscription()
-                .map(|m| BgMsg::App(Box::new(m))),
-            self.app
-                .instance
-                .subscription(|_| Message::Launched)
-                .map(|m| BgMsg::App(Box::new(m))),
-            self.tasks
-                .subscription(1, |res| res.unwrap_or(BgMsg::TaskRefused)),
+            self.app.center_subscription(),
+            self.app.instance.subscription(|_| Message::Launched),
+            self.app.background_subscription(),
         ])
     }
 
@@ -461,14 +462,14 @@ impl BackgroundApp for Background {
         Some(Instant::now() + wait)
     }
 
-    fn wake(&mut self) -> Task<BgMsg> {
+    fn wake(&mut self) -> Task<Message> {
         if let Some(host) = self.app.center.as_mut() {
             let _ = host.poll_ended();
         }
         Task::none()
     }
 
-    fn refused(&mut self, _error: TaskHostError) -> Task<BgMsg> {
+    fn refused(&mut self, _error: TaskHostError) -> Task<Message> {
         Task::none()
     }
 }
@@ -479,6 +480,8 @@ pub(crate) fn run_background(
     let tasks =
         Arc::new(TaskHost::spawn().map_err(|error| format!("task host did not start: {error}"))?);
     let (mut app, boot) = App::new();
+    app.windowless = true;
+    app.background_tasks = Some(Arc::clone(&tasks));
     app.start_center();
     app.instance = instance;
     app.serve_search();
@@ -488,7 +491,7 @@ pub(crate) fn run_background(
             present: false,
             tasks: Arc::clone(&tasks),
         },
-        boot.map(|m| BgMsg::App(Box::new(m))),
+        boot,
         &tasks,
         DEFAULT_IDLE_EXIT,
     )

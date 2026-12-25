@@ -241,6 +241,8 @@ pub enum Message {
     Devices(devices::Event),
     Call(calls::Event),
     Launched,
+    #[cfg(feature = "center")]
+    BackgroundTaskRefused,
     ToggleOverflow,
     ToggleSidebarOverflow,
     DismissSidebarOverflow,
@@ -417,6 +419,13 @@ pub struct App {
     pub(crate) center: Option<enzui_iced_agent::center::CenterHost<crate::center::CenterCall>>,
     #[cfg(feature = "center")]
     pub(crate) center_present_requested: bool,
+    /// Tasks started without a window; the window still receives their results.
+    #[cfg(feature = "center")]
+    pub(crate) background_tasks:
+        Option<std::sync::Arc<enzui_iced_agent::center::task_host::TaskHost<Message>>>,
+    /// Running without a window. Accounts stay disconnected, because received
+    /// messages are only saved while there is one.
+    pub(crate) windowless: bool,
     pub notice: Option<notice::Notice>,
     pub notice_toasts: enzui_iced_widgets::toast_host::ToastHost,
     pub notice_toast: Option<(enzui_iced_widgets::toast_host::ToastId, notice::Notice)>,
@@ -588,6 +597,9 @@ impl App {
             center: None,
             #[cfg(feature = "center")]
             center_present_requested: false,
+            #[cfg(feature = "center")]
+            background_tasks: None,
+            windowless: false,
             notice: None,
             notice_toasts: enzui_iced_widgets::toast_host::ToastHost::new()
                 .id_prefix("messages-toast"),
@@ -738,6 +750,8 @@ impl App {
             self.instance.subscription(|_| Message::Launched),
             #[cfg(feature = "center")]
             self.center_subscription(),
+            #[cfg(feature = "center")]
+            self.background_subscription(),
             iced::event::listen_with(|event, status, _| match event {
                 iced::Event::Window(iced::window::Event::Focused) => {
                     Some(Message::WindowFocused(true))

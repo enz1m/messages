@@ -371,6 +371,8 @@ impl App {
                 self.desktop_search.chosen.extend(chosen);
                 return Task::batch([raise, show, self.lifecycle_wake()]);
             }
+            #[cfg(feature = "center")]
+            Message::BackgroundTaskRefused => {}
             Message::ToggleSidebarOverflow => {
                 self.sidebar_overflow_open = !self.sidebar_overflow_open
             }

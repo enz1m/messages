@@ -96,7 +96,8 @@ fn main() -> iced::Result {
                             }
                         };
                         app.publish_lifecycle();
-                        return (app, iced::Task::none());
+                        let task = app.present_task();
+                        return (app, task);
                     }
                     let (mut app, task) = app::App::new();
                     app.start_center();

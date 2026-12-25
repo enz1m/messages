@@ -42,3 +42,22 @@ async fn services_unavailable_saved_accounts_remain_read_only_without_starting_h
     );
     assert_eq!(serde_json::to_value(&app.connections[0]).unwrap(), encoded);
 }
+
+#[cfg(feature = "center")]
+#[tokio::test]
+async fn accounts_connect_only_once_there_is_a_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await.unwrap();
+    let mut app = matrix_app(directory.path(), &server).await;
+    let account = app.store.accounts[0].id;
+    app.adapters.clear();
+    app.connections[0].protocol = ProtocolId::new("signal");
+    app.connections[0].managed = Some(messages_protocols::ManagedConnection::Signal);
+
+    app.windowless = true;
+    let _ = app.restore_accounts();
+    assert!(!app.credential_restoring.contains(&account));
+
+    let _ = app.present_task();
+    assert!(app.credential_restoring.contains(&account));
+}
