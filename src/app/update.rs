@@ -769,6 +769,7 @@ impl App {
                     .collect();
                 let mut tasks = vec![
                     save,
+                    self.restart_services(),
                     self.presence_tick(),
                     self.load_previews(),
                     self.load_avatars(),

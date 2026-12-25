@@ -1,12 +1,91 @@
 use iced::Task;
 use messages_core::{AccountId, ConnectionState};
 use messages_protocols::ConnectionConfig;
+use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 use super::{App, Dialog, Message, lifecycle::Session};
 use crate::platform::services::Prepared;
 
+/// The starts of one account's helper that did not last.
+#[derive(Default)]
+pub(super) struct Starts {
+    failed: u32,
+    started: Option<Instant>,
+    pub(super) due: Option<Instant>,
+}
+
+/// A helper that ran this long starts over with short pauses.
+const STEADY: Duration = Duration::from_secs(300);
+/// Failed starts before the person is told. Trying goes on.
+const QUIET_FAILURES: u32 = 3;
+const KEEPS_ENDING: &str = "The service helper keeps stopping, so new messages may be missing. Messages goes on trying to start it.";
+
 impl App {
+    /// Starts helpers again that ended or did not start in time, with growing pauses.
+    pub(super) fn restart_services(&mut self) -> Task<Message> {
+        let ended: Vec<_> = self
+            .managed_hosts
+            .iter()
+            .filter(|(_, host)| host.has_ended())
+            .map(|(account, _)| *account)
+            .collect();
+        let mut tasks = Vec::new();
+        for account in ended {
+            self.managed_hosts.remove(&account);
+            self.adapters.remove(&account);
+            if self.start_service_later(account) >= QUIET_FAILURES {
+                tasks.push(self.service_failed(account, KEEPS_ENDING.to_owned()));
+            }
+        }
+        let now = Instant::now();
+        let due: Vec<_> = self
+            .service_starts
+            .iter()
+            .filter(|(_, starts)| starts.due.is_some_and(|due| due <= now))
+            .map(|(account, _)| *account)
+            .collect();
+        for account in due {
+            let config = self
+                .connections
+                .iter()
+                .find(|config| config.account == account)
+                .cloned();
+            match config {
+                Some(config) => tasks.push(self.restore_service(config)),
+                None => {
+                    self.service_starts.remove(&account);
+                }
+            }
+        }
+        Task::batch(tasks)
+    }
+
+    /// Returns how often the helper failed in a row.
+    fn start_service_later(&mut self, account: AccountId) -> u32 {
+        let starts = self.service_starts.entry(account).or_default();
+        if starts
+            .started
+            .take()
+            .is_some_and(|started| started.elapsed() >= STEADY)
+        {
+            starts.failed = 0;
+        }
+        starts.failed = starts.failed.saturating_add(1);
+        let pause = Duration::from_secs(5 << (starts.failed - 1).min(6)).min(STEADY);
+        starts.due = Some(Instant::now() + pause);
+        let failed = starts.failed;
+        if let Some(entry) = self
+            .store
+            .accounts
+            .iter_mut()
+            .find(|entry| entry.id == account)
+        {
+            entry.connection = ConnectionState::Connecting;
+        }
+        failed
+    }
+
     pub(super) fn cancel_service(&mut self) {
         if self.pending_service.take().is_some()
             && let Some(account) = self.account_form.editing
@@ -28,6 +107,7 @@ impl App {
         self.cancel_service();
         self.renew_session(config.account);
         self.adapters.remove(&config.account);
+        self.service_starts.remove(&config.account);
         let generation = Uuid::new_v4();
         self.pending_service = Some(generation);
         let old = self.managed_hosts.remove(&config.account);
@@ -82,6 +162,9 @@ impl App {
 
     pub(super) fn restore_service(&mut self, config: ConnectionConfig) -> Task<Message> {
         let account = config.account;
+        if let Some(starts) = self.service_starts.get_mut(&account) {
+            starts.due = None;
+        }
         self.renew_session(account);
         self.credential_restoring.insert(account);
         let session = self.session(account);
@@ -112,6 +195,8 @@ impl App {
                 match self.registry.connect(prepared.config.clone(), token) {
                     Ok(adapter) => {
                         self.managed_hosts.insert(account, prepared.host);
+                        self.service_starts.entry(account).or_default().started =
+                            Some(Instant::now());
                         self.adapters.insert(account, adapter);
                         if let Some(config) = self
                             .connections
@@ -139,7 +224,14 @@ impl App {
                     Err(error) => self.service_failed(account, error.to_string()),
                 }
             }
-            Err(error) => self.service_failed(session.account, error),
+            Err(error) => {
+                if crate::platform::services::may_start_later(&error)
+                    && self.start_service_later(session.account) < QUIET_FAILURES
+                {
+                    return Task::none();
+                }
+                self.service_failed(session.account, error)
+            }
         }
     }
 
