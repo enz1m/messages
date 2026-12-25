@@ -262,9 +262,14 @@ pub(super) fn bubble<'a>(
     }]
     .spacing(6)
     .align_y(iced::Alignment::Center);
-    if let (Some(transaction), Delivery::Failed(_)) = (message.transaction, &message.delivery) {
+    let again = match message.delivery {
+        Delivery::Failed(_) => Some("messages-retry"),
+        Delivery::Uncertain => Some("messages-send-again"),
+        _ => None,
+    };
+    if let (Some(transaction), Some(label)) = (message.transaction, again) {
         footer = footer.push(
-            enz_button(text("messages-retry"), Message::Retry(transaction))
+            enz_button(text(label), Message::Retry(transaction))
                 .id(WidgetId::from(format!(
                     "messages-retry-{}-{}-{transaction}",
                     room.key.account, room.key.room

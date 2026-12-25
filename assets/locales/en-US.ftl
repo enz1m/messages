@@ -87,6 +87,7 @@ messages-delivery-failed = Not sent
 messages-delivery-uncertain = Delivery unconfirmed
 messages-search-match = Search match
 messages-retry = Retry
+messages-send-again = Send again (may arrive twice)
 messages-message-text = Message text
 messages-open-preview = Open preview { $name }
 messages-loading = Loading…
