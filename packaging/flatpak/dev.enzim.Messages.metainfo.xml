@@ -17,7 +17,12 @@
   <url type="bugtracker">https://github.com/enz1m/messages/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/enz1m/messages/f90edcbcebc1b6d9f2a9ed6da9b2f8d40cf7e6fd/docs/screenshots/basic-dark.png</image>
+      <caption>Messages showing a conversation with a picture</caption>
+      <image>https://raw.githubusercontent.com/enz1m/messages/823eab6cefadf1e9e9125e301ef1cd72c45fdf46/docs/screenshots/window-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Messages in dark mode</caption>
+      <image>https://raw.githubusercontent.com/enz1m/messages/823eab6cefadf1e9e9125e301ef1cd72c45fdf46/docs/screenshots/window-dark.png</image>
     </screenshot>
   </screenshots>
   <releases>
