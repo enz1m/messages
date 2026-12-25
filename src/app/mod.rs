@@ -731,19 +731,26 @@ impl App {
         self.themes.iced_theme()
     }
 
-    pub fn subscription(&self) -> Subscription<Message> {
-        let tick = if self.adapters.is_empty()
-            && self.typing.is_empty()
-            && !self
+    fn needs_ticks(&self) -> bool {
+        !self.adapters.is_empty()
+            || self
+                .service_starts
+                .values()
+                .any(|starts| starts.due.is_some())
+            || !self.typing.is_empty()
+            || self
                 .store
                 .conversations
                 .iter()
                 .any(|room| room.muted_until.is_some())
-            && self.revision == self.saved_revision
-        {
-            Subscription::none()
-        } else {
+            || self.revision != self.saved_revision
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        let tick = if self.needs_ticks() {
             iced::time::every(std::time::Duration::from_secs(2)).map(|_| Message::Tick)
+        } else {
+            Subscription::none()
         };
         Subscription::batch([
             self.notifications

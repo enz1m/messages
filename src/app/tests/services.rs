@@ -85,6 +85,11 @@ async fn a_helper_that_ends_is_started_again() {
     );
     assert!(!app.credential_restoring.contains(&account));
 
+    // Nothing else may ask for ticks while the only account waits for its helper.
+    app.adapters.clear();
+    app.saved_revision = app.revision;
+    assert!(app.needs_ticks());
+
     app.service_starts.get_mut(&account).unwrap().due = Some(std::time::Instant::now());
     let _ = app.restart_services();
     assert!(app.credential_restoring.contains(&account));
