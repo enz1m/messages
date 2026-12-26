@@ -15,7 +15,8 @@ pub(crate) mod transcript;
 
 use crate::platform::localization::{self as l10n, text};
 use enzui_iced_widgets::app_shell::{
-    ShellLayout, ShellTokens, SidebarHeader, enz_app_shell_with_geometry,
+    DEFAULT_SHELL_TITLEBAR_HEIGHT, ShellLayout, ShellTokens, SidebarHeader,
+    enz_app_shell_with_geometry,
 };
 use enzui_iced_widgets::avatar::{AvatarTokens, enz_avatar};
 use enzui_iced_widgets::button::{ButtonKind, ButtonSize, enz_button};
@@ -69,9 +70,14 @@ pub fn root(app: &App) -> Element<'_, Message> {
         ShellLayout::FloatingTitlebarSidebar
     })
     .tokens(ShellTokens {
-        sidebar_width: 272.0,
+        sidebar_width: enzui_iced_theme::text_scale::effective()
+            .apply_px(304.0)
+            .clamp(304.0, 340.0),
         sidebar_header: SidebarHeader::Inside,
         edge_inset: Some(app.themes.theme().spacing.space2),
+        titlebar_height: ShellTokens::inset_panes()
+            .titlebar_height
+            .max(DEFAULT_SHELL_TITLEBAR_HEIGHT + two_line_growth()),
         ..ShellTokens::inset_panes()
             .gap(app.themes.theme().spacing.space3)
             .radius(app.themes.theme().window_radius)
@@ -117,7 +123,7 @@ pub fn root(app: &App) -> Element<'_, Message> {
         |dialog| dialogs::dialog(app, dialog),
         Message::Modal,
         |dialog, host| match dialog {
-            Dialog::Settings => host.placement(
+            Dialog::Settings | Dialog::AccountSettings(_) => host.placement(
                 match enzui_iced_widgets::settings_dialog::enz_settings_presentation_for(
                     app.window_size,
                 ) {
@@ -169,7 +175,8 @@ fn titlebar(app: &App) -> Element<'_, Message> {
             bar = bar.leading(
                 enz_toolbar_icon("navigation.back", Message::Back)
                     .id(WidgetId::new("messages-back"))
-                    .aria_label(text("messages-back")),
+                    .aria_label(text("messages-back"))
+                    .tooltip(""),
             );
         }
         bar = bar
@@ -371,6 +378,13 @@ fn avatar_tokens(app: &App, name: &str) -> AvatarTokens {
         foreground: pair.text,
         ..AvatarTokens::from_palette(palette)
     }
+}
+
+/// The extra height of a title and caption line at larger text.
+fn two_line_growth() -> f32 {
+    let lines = (TextSize::Body.line_height_px() + TextSize::Caption.line_height_px())
+        * enzui_iced_theme::text_defaults::font_size_factor();
+    (enzui_iced_theme::text_scale::effective().apply_px(lines) - lines).max(0.0)
 }
 
 fn hint<'a>(text: impl Into<String>) -> Element<'a, Message> {

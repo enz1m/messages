@@ -4,25 +4,20 @@ A native messaging application for Signal, Matrix and WhatsApp, built with
 [enzUI](https://github.com/enz1m/enzui). Keep conversations, drafts, credentials
 and attachments separate for each account.
 
+[Messages on enzim.dev](https://enzim.dev/apps/messages)
+
 <table>
   <tr>
-    <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Messages — Default · Conversations"></a><br><sub>Default · Conversations</sub></td>
-    <td align="center"><a href="docs/screenshots/basic-dark.png"><img src="docs/screenshots/basic-dark.png" width="200" alt="Messages — Dark · Scrolled conversation"></a><br><sub>Dark · Scrolled conversation</sub></td>
-    <td align="center"><a href="docs/screenshots/lavender.png"><img src="docs/screenshots/lavender.png" width="200" alt="Messages — Lavender · Emoji"></a><br><sub>Lavender · Emoji</sub></td>
-    <td align="center"><a href="docs/screenshots/sage.png"><img src="docs/screenshots/sage.png" width="200" alt="Messages — Sage · Search"></a><br><sub>Sage · Search</sub></td>
+    <td align="center"><a href="docs/screenshots/window-light.png"><img src="docs/screenshots/window-light.png" width="390" alt="Messages showing a conversation with a picture, light"></a><br><sub>Light</sub></td>
+    <td align="center"><a href="docs/screenshots/window-dark.png"><img src="docs/screenshots/window-dark.png" width="390" alt="Messages showing a conversation with a picture, dark"></a><br><sub>Dark</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="docs/screenshots/ember.png"><img src="docs/screenshots/ember.png" width="200" alt="Messages — Ember · Conversation actions"></a><br><sub>Ember · Conversation actions</sub></td>
-    <td align="center"><a href="docs/screenshots/lagoon.png"><img src="docs/screenshots/lagoon.png" width="200" alt="Messages — Lagoon · Appearance"></a><br><sub>Lagoon · Appearance</sub></td>
-    <td align="center"><a href="docs/screenshots/precision.png"><img src="docs/screenshots/precision.png" width="200" alt="Messages — Precision · Keyboard shortcuts"></a><br><sub>Precision · Keyboard shortcuts</sub></td>
-    <td align="center"><a href="docs/screenshots/comfort.png"><img src="docs/screenshots/comfort.png" width="200" alt="Messages — Comfort · Account setup"></a><br><sub>Comfort · Account setup</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-folds.webp"><img src="docs/screenshots/desktop-folds.webp" width="390" alt="Messages beside Calendar"></a><br><sub>Messages beside Calendar</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-rosewood.webp"><img src="docs/screenshots/desktop-rosewood.webp" width="390" alt="Messages beside Calendar, rosewood colours"></a><br><sub>Messages beside Calendar, rosewood colours</sub></td>
   </tr>
 </table>
 
-Click a screenshot to enlarge. All conversations and account names shown are
-fictional sample data, illustrated with stock profile photos from
-[Unsplash](https://unsplash.com/license). These screenshots do not demonstrate live
-provider sessions.
+Click a screenshot to enlarge. The screenshots show example data.
 
 ## Features
 

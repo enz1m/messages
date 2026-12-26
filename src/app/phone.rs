@@ -27,10 +27,6 @@ impl App {
             return Task::none();
         }
         if self.dialog.is_some() {
-            // a Settings page goes back to the page list first
-            if self.dialog == Some(Dialog::Settings) && self.settings_drilled_in {
-                return self.reduce(Message::SettingsOverview);
-            }
             return self.close_dialog();
         }
         // editing a message is cancelled, then a message selection cleared

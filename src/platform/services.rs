@@ -13,6 +13,14 @@ use tokio::process::{Child, Command};
 use super::credentials::{CredentialIssue, Credentials};
 
 const SOCKET_NAME: &str = "helper.sock";
+const NOT_READY: &str = "The service helper did not become ready. Try connecting again.";
+const EXITED: &str =
+    "The service helper exited before it was ready. Check its installation and account settings.";
+
+/// Whether starting the helper again may help after this error from [`prepare`].
+pub fn may_start_later(error: &str) -> bool {
+    [NOT_READY, EXITED].contains(&error)
+}
 
 pub struct Host {
     child: Mutex<Option<Child>>,
@@ -38,6 +46,14 @@ impl Host {
     #[cfg(test)]
     pub fn is_stopped(&self) -> bool {
         self.child.lock().is_ok_and(|slot| slot.is_none())
+    }
+
+    /// Whether the helper ended without being stopped.
+    pub fn has_ended(&self) -> bool {
+        self.child.lock().is_ok_and(|mut slot| {
+            slot.as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))))
+        })
     }
 
     pub async fn stop(&self) {
@@ -199,7 +215,7 @@ async fn prepare_with_programs(
             .map_err(|_| "Could not check the service process.")?
             .is_some()
         {
-            return Err("The service helper exited before it was ready. Check its installation and account settings.".into());
+            return Err(EXITED.into());
         }
         let serving = served_by(&socket_path, pid).await;
         if serving && matches!(service, ManagedConnection::Signal) {
@@ -218,7 +234,7 @@ async fn prepare_with_programs(
             }
         }
         if tokio::time::Instant::now() >= deadline {
-            return Err("The service helper did not become ready. Try connecting again.".into());
+            return Err(NOT_READY.into());
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     };

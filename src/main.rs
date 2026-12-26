@@ -1,4 +1,8 @@
+mod about;
 mod app;
+#[cfg(feature = "center")]
+mod center;
+mod desktop_search;
 mod persistence;
 mod platform;
 mod view;
@@ -6,6 +10,24 @@ mod view;
 use enzui_iced_widgets::app_shell::{ShellLayout, enz_window_settings};
 
 fn main() -> iced::Result {
+    #[cfg(feature = "center")]
+    let mut background = false;
+    #[cfg(feature = "center")]
+    for flag in std::env::args().skip(1) {
+        if flag == "--export-agent-manifest" {
+            use std::io::Write;
+            let bytes = enzui_iced_agent::center::installed::manifest(
+                &center::registry(),
+                center::metadata(),
+            )
+            .expect("valid Messages tool catalog");
+            std::io::stdout().write_all(&bytes).expect("write catalog");
+            return Ok(());
+        }
+        if flag == "--agent-background" {
+            background = true;
+        }
+    }
     // Attachment rows draw icon-theme artwork; find the theme off the UI thread.
     enzui_iced_widgets::file_icon::prewarm_icon_theme();
     let mut settings = enz_window_settings(ShellLayout::FloatingTitlebarSidebar);
@@ -41,29 +63,89 @@ fn main() -> iced::Result {
             return Ok(());
         }
     };
-    let boot = std::sync::Mutex::new(Some(instance));
+    let mut instance = Some(instance);
+    #[cfg(feature = "center")]
+    let presented = if background {
+        match center::run_background(instance.take().expect("owned instance")) {
+            Ok(Some(app)) => Some(app),
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                eprintln!("enzim-messages: background mode: {error}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        None
+    };
+    #[cfg(feature = "center")]
+    let boot = std::sync::Mutex::new(Some((instance, presented)));
+    #[cfg(not(feature = "center"))]
+    let boot = std::sync::Mutex::new(instance);
     enzui_iced_widgets::app_setup::run_with_services(
         iced::application(
             move || {
-                let (mut app, task) = app::App::new();
-                if let Some(instance) = boot
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .take()
+                #[cfg(feature = "center")]
                 {
-                    app.stop_control = match instance.serve_lifecycle(
-                        enzui_iced_core::activation::lifecycle::LifecycleCallers::installed(),
-                    ) {
-                        Ok(control) => control,
-                        Err(error) => {
-                            eprintln!("Messages could not serve lifecycle reporting: {error}");
-                            None
-                        }
-                    };
-                    app.instance = instance;
-                    app.publish_lifecycle();
+                    let (inst, pres) = boot
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .take()
+                        .unwrap_or((None, None));
+                    if let Some(mut app) = pres {
+                        app.stop_control = match app.instance.serve_lifecycle(
+                            enzui_iced_core::activation::lifecycle::LifecycleCallers::installed(),
+                        ) {
+                            Ok(control) => control,
+                            Err(error) => {
+                                eprintln!("Messages could not serve lifecycle reporting: {error}");
+                                None
+                            }
+                        };
+                        app.publish_lifecycle();
+                        let task = app.present_task();
+                        return (app, task);
+                    }
+                    let (mut app, task) = app::App::new();
+                    app.start_center();
+                    if let Some(instance) = inst {
+                        app.stop_control = match instance.serve_lifecycle(
+                            enzui_iced_core::activation::lifecycle::LifecycleCallers::installed(),
+                        ) {
+                            Ok(control) => control,
+                            Err(error) => {
+                                eprintln!("Messages could not serve lifecycle reporting: {error}");
+                                None
+                            }
+                        };
+                        app.instance = instance;
+                        app.serve_search();
+                        app.publish_lifecycle();
+                    }
+                    (app, task)
                 }
-                (app, task)
+                #[cfg(not(feature = "center"))]
+                {
+                    let (mut app, task) = app::App::new();
+                    if let Some(instance) = boot
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .take()
+                    {
+                        app.stop_control = match instance.serve_lifecycle(
+                            enzui_iced_core::activation::lifecycle::LifecycleCallers::installed(),
+                        ) {
+                            Ok(control) => control,
+                            Err(error) => {
+                                eprintln!("Messages could not serve lifecycle reporting: {error}");
+                                None
+                            }
+                        };
+                        app.instance = instance;
+                        app.serve_search();
+                        app.publish_lifecycle();
+                    }
+                    (app, task)
+                }
             },
             app::App::update,
             view::root,

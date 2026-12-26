@@ -258,7 +258,109 @@ impl Matrix {
             reply_to: None,
             has_older: data["timeline"]["limited"].as_bool().unwrap_or(false),
             pagination: data["timeline"]["prev_batch"].as_str().map(str::to_owned),
+            invited: false,
+            invited_by: None,
         })
+    }
+
+    fn parse_invited_room(&self, id: &str, data: &Value) -> Conversation {
+        let mut title: Option<String> = None;
+        let mut alias: Option<String> = None;
+        let mut encrypted = false;
+        let mut direct = false;
+        let mut inviter_id: Option<String> = None;
+        let mut display_names = std::collections::HashMap::<String, String>::new();
+        let events = data["invite_state"]["events"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        for event in events {
+            match event["type"].as_str().unwrap_or("") {
+                "m.room.name" => {
+                    if let Some(name) = event["content"]["name"].as_str().filter(|s| !s.is_empty())
+                    {
+                        title = Some(name.to_owned());
+                    }
+                }
+                "m.room.canonical_alias" => {
+                    if let Some(value) =
+                        event["content"]["alias"].as_str().filter(|s| !s.is_empty())
+                    {
+                        alias = Some(value.to_owned());
+                    }
+                }
+                "m.room.encryption" => encrypted = true,
+                "m.room.member" => {
+                    if let Some(state_key) = event["state_key"].as_str() {
+                        if let Some(name) = event["content"]["displayname"]
+                            .as_str()
+                            .filter(|s| !s.is_empty())
+                        {
+                            display_names.insert(state_key.to_owned(), name.to_owned());
+                        }
+                        if state_key == self.config.user_id
+                            && event["content"]["membership"].as_str() == Some("invite")
+                        {
+                            if let Some(sender) = event["sender"].as_str().filter(|s| !s.is_empty())
+                            {
+                                inviter_id = Some(sender.to_owned());
+                            }
+                            if event["content"]["is_direct"].as_bool() == Some(true) {
+                                direct = true;
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let invited_by = inviter_id.as_deref().map(|sender| {
+            display_names
+                .get(sender)
+                .cloned()
+                .unwrap_or_else(|| sender.to_owned())
+        });
+        let title = title
+            .or(alias)
+            .or_else(|| invited_by.clone())
+            .unwrap_or_else(|| id.to_owned());
+        Conversation {
+            key: RoomKey::new(self.config.account, id),
+            title,
+            subtitle: if encrypted {
+                "Matrix · Encrypted room".into()
+            } else {
+                "Matrix".into()
+            },
+            avatar_revision: 0,
+            group_name: None,
+            parent_room: None,
+            kind: if direct {
+                RoomKind::Direct
+            } else {
+                RoomKind::Group
+            },
+            members: Vec::new(),
+            unread: 0,
+            pinned: false,
+            muted: false,
+            muted_until: None,
+            archived: false,
+            encryption: if encrypted {
+                Encryption::Unavailable
+            } else {
+                Encryption::Transport
+            },
+            capabilities: Capabilities::default(),
+            messages: Vec::new(),
+            draft: String::new(),
+            draft_attachments: Vec::new(),
+            reply_to: None,
+            has_older: false,
+            pagination: None,
+            invited: true,
+            invited_by,
+        }
     }
 }
 
@@ -308,7 +410,33 @@ impl Adapter for Matrix {
                 batch.conversations.push(self.parse_room(id, data)?);
             }
         }
+        if let Some(rooms) = value["rooms"]["invite"].as_object() {
+            for (id, data) in rooms {
+                batch.conversations.push(self.parse_invited_room(id, data));
+            }
+        }
+        if let Some(rooms) = value["rooms"]["leave"].as_object() {
+            for id in rooms.keys() {
+                batch
+                    .removed_rooms
+                    .push(RoomKey::new(self.config.account, id));
+            }
+        }
         Ok(batch)
+    }
+
+    async fn respond_invite(&self, room: &RoomKey, accept: bool) -> Result<(), AdapterError> {
+        self.validate_room(room)?;
+        let endpoint = if accept { "join" } else { "leave" };
+        self.http
+            .json(
+                Method::POST,
+                &["_matrix", "client", "v3", "rooms", &room.room, endpoint],
+                &[],
+                Some(json!({})),
+            )
+            .await?;
+        Ok(())
     }
 
     async fn history(

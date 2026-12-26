@@ -134,6 +134,10 @@ pub struct Conversation {
     pub reply_to: Option<String>,
     pub has_older: bool,
     pub pagination: Option<String>,
+    #[serde(default)]
+    pub invited: bool,
+    #[serde(default)]
+    pub invited_by: Option<String>,
 }
 
 impl Conversation {
@@ -166,6 +170,8 @@ impl Conversation {
             reply_to: None,
             has_older: false,
             pagination: None,
+            invited: false,
+            invited_by: None,
         }
     }
 

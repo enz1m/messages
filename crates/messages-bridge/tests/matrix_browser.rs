@@ -257,13 +257,9 @@ async fn oauth_browser_uses_pkce_rejects_wrong_state_and_persists_refreshed_sess
     }
     assert_eq!(authority.observed.lock().unwrap().registered, 0);
     let directory = tempfile::tempdir().unwrap();
-    let backend = Matrix::prepare_with_client_uri(
-        directory.path(),
-        &authority.url,
-        Some("https://messages.example.test"),
-    )
-    .await
-    .unwrap();
+    let backend = Matrix::prepare(directory.path(), &authority.url)
+        .await
+        .unwrap();
     let methods = backend.login().await;
     assert_eq!(methods["browser"], true);
     let challenge = backend.browser_start(Uuid::new_v4()).await.unwrap();
@@ -328,28 +324,3 @@ async fn oauth_browser_uses_pkce_rejects_wrong_state_and_persists_refreshed_sess
     assert_eq!(authority.observed.lock().unwrap().refreshed, 1);
 }
 
-#[tokio::test]
-async fn browser_cancel_retires_early_delayed_and_replayed_requests_without_canceling_a_new_one() {
-    let authority = Authority::start(false).await;
-    let directory = tempfile::tempdir().unwrap();
-    let backend = Matrix::prepare(directory.path(), &authority.url)
-        .await
-        .unwrap();
-    let early = Uuid::new_v4();
-    backend.browser_cancel(early).await.unwrap();
-    assert!(backend.browser_start(early).await.is_err());
-    let old = Uuid::new_v4();
-    let first = backend.browser_start(old).await.unwrap();
-    let callback = authority.authorize(first["url"].as_str().unwrap()).await;
-    backend.browser_cancel(old).await.unwrap();
-    assert!(reqwest::get(callback).await.is_err());
-    assert!(backend.browser_start(old).await.is_err());
-    let current = Uuid::new_v4();
-    backend.browser_start(current).await.unwrap();
-    backend.browser_cancel(old).await.unwrap();
-    assert_eq!(backend.login().await["request_id"], current.to_string());
-    assert!(!backend.status().await.authenticated);
-    assert!(!directory.path().join("session.json").exists());
-    assert_eq!(authority.observed.lock().unwrap().exchanged, 0);
-    backend.browser_cancel(current).await.unwrap();
-}

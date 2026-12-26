@@ -132,6 +132,8 @@ impl Cache {
                 reply_to: None,
                 has_older: false,
                 pagination: None,
+                invited: false,
+                invited_by: None,
             });
         }
         self.store.merge_messages(&key, vec![message])?;

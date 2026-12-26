@@ -30,6 +30,43 @@ pub(super) fn pane<'a>(
         .padding(iced::Padding::ZERO.top(geometry.content_inset[0]))
         .into();
     };
+    if room.invited {
+        let busy = app.invite_busy.contains(&room.key);
+        let description = match room.invited_by.as_deref().filter(|s| !s.is_empty()) {
+            Some(sender) => {
+                let mut args = enzui_iced_core::localization::Arguments::new();
+                args.set("sender", sender);
+                l10n::text_with("messages-invite-description-by", &args)
+            }
+            None => text("messages-invite-description"),
+        };
+        return container(
+            enz_status_page(&room.title)
+                .icon("messages-square")
+                .description(description)
+                .primary_action(
+                    enzui_iced_core::Action::new(
+                        "messages-invite-accept",
+                        Message::RespondInvite(room.key.clone(), true),
+                    )
+                    .with_label(text("messages-invite-accept"))
+                    .with_enabled(!busy),
+                )
+                .secondary_action(
+                    enzui_iced_core::Action::new(
+                        "messages-invite-decline",
+                        Message::RespondInvite(room.key.clone(), false),
+                    )
+                    .with_label(text("messages-invite-decline"))
+                    .with_enabled(!busy),
+                )
+                .id_prefix("messages-room-invite")
+                .into_element(),
+        )
+        .center(Length::Fill)
+        .padding(iced::Padding::ZERO.top(geometry.content_inset[0]))
+        .into();
+    }
     let transcript = super::transcript::view(app, room, compact, geometry);
     let mut body = column![].height(Length::Fill).width(Length::Fill);
     let mut top_banner_placed = false;
@@ -120,15 +157,15 @@ pub(super) fn pane<'a>(
                 enz_toolbar_icon("chevron-up", Message::SearchStep(-1))
                     .id(WidgetId::new("messages-search-previous"))
                     .aria_label(text("messages-previous-match"))
-                    .tooltip(text("messages-previous-match")),
+                    .tooltip(""),
                 enz_toolbar_icon("chevron-down", Message::SearchStep(1))
                     .id(WidgetId::new("messages-search-next"))
                     .aria_label(text("messages-next-match"))
-                    .tooltip(text("messages-next-match")),
+                    .tooltip(""),
                 enz_toolbar_icon("x", Message::Search(String::new()))
                     .id(WidgetId::new("messages-search-clear"))
                     .aria_label(text("messages-clear-search"))
-                    .tooltip(text("messages-clear-search"))
+                    .tooltip("")
             ]
             .spacing(6)
             .padding(
@@ -145,7 +182,7 @@ pub(super) fn pane<'a>(
         body
     };
     let key = room.key.clone();
-    let composer = iced::widget::sensor(composer_dock(app, room))
+    let composer = iced::widget::sensor(composer_dock(app, room, side_padding))
         .key(key.clone())
         .on_resize(move |size| Message::ComposerMeasured(key.clone(), size.height));
     let jump: Element<'_, Message> = if app
@@ -154,7 +191,7 @@ pub(super) fn pane<'a>(
         .is_some_and(crate::app::history::Position::is_away_from_bottom)
     {
         iced::widget::float(
-            container(enzui_iced_widgets::tooltip::enz_tooltip(
+            container(
                 enz_button("", Message::JumpToBottom(room.key.clone()))
                     .icon("arrow-down")
                     .icon_position(enzui_iced_widgets::button::ButtonIconPosition::Only)
@@ -169,10 +206,9 @@ pub(super) fn pane<'a>(
                     .material(enzui_iced_theme::MaterialStyle::FlatFrosted)
                     .id(WidgetId::new("messages-jump-latest"))
                     .aria_label(text("messages-jump-latest"))
+                    .tooltip("")
                     .into_element(),
-                text("messages-jump-latest"),
-                iced::widget::tooltip::Position::Top,
-            ))
+            )
             .align_right(Length::Fill)
             .align_bottom(Length::Fill)
             .padding(
@@ -191,6 +227,11 @@ pub(super) fn pane<'a>(
         iced::widget::float(container(composer).align_bottom(Length::Fill)),
     ]
     .into()
+}
+
+/// The chosen message size, at the desktop text size.
+fn message_text_size(app: &App) -> f32 {
+    enzui_iced_theme::text_scale::effective().apply_px(f32::from(app.preferences.text_size))
 }
 
 pub(super) fn bubble<'a>(
@@ -233,9 +274,14 @@ pub(super) fn bubble<'a>(
     }]
     .spacing(6)
     .align_y(iced::Alignment::Center);
-    if let (Some(transaction), Delivery::Failed(_)) = (message.transaction, &message.delivery) {
+    let again = match message.delivery {
+        Delivery::Failed(_) => Some("messages-retry"),
+        Delivery::Uncertain => Some("messages-send-again"),
+        _ => None,
+    };
+    if let (Some(transaction), Some(label)) = (message.transaction, again) {
         footer = footer.push(
-            enz_button(text("messages-retry"), Message::Retry(transaction))
+            enz_button(text(label), Message::Retry(transaction))
                 .id(WidgetId::from(format!(
                     "messages-retry-{}-{}-{transaction}",
                     room.key.account, room.key.room
@@ -244,46 +290,52 @@ pub(super) fn bubble<'a>(
                 .kind(ButtonKind::Quiet),
         );
     }
-    let mut reactions = row![].spacing(0);
+    let text_scale = enzui_iced_theme::text_scale::effective();
+    let reaction_height = text_scale.apply_px(22.0);
+    let reaction_radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.button);
+    let reaction_backing = app.themes.theme().palette.background;
+    let mut reactions = row![].spacing(4);
     for reaction in &message.reactions {
-        reactions = reactions.push(
-            enz_button(
-                format!("{} {}", reaction.emoji, l10n::format_number(reaction.count)),
-                Message::Action(
-                    room.key.clone(),
-                    MessageAction::React {
-                        message: message.clone(),
-                        emoji: reaction.emoji.clone(),
-                        remove: reaction.own,
-                    },
-                ),
-            )
-            .id(WidgetId::from(format!(
-                "messages-reaction-{}-{}-{}-{}",
-                room.key.account, room.key.room, message.id, reaction.emoji
-            )))
-            .kind(ButtonKind::Quiet)
-            .size_tokens(enzui_iced_widgets::tokens::ButtonSizeTokens {
-                height: 22.0,
-                padding_x: 3.0,
-                text_size: 12.0,
-                radius: enzui_iced_theme::text_defaults::shape_radius(|s| s.button),
-                ..ButtonSize::Sm.tokens()
-            })
-            .enabled(
-                app.store
-                    .capabilities(&room.key)
-                    .supports(Capability::React),
+        let button = enz_button(
+            format!("{} {}", reaction.emoji, l10n::format_number(reaction.count)),
+            Message::Action(
+                room.key.clone(),
+                MessageAction::React {
+                    message: message.clone(),
+                    emoji: reaction.emoji.clone(),
+                    remove: reaction.own,
+                },
             ),
+        )
+        .id(WidgetId::from(format!(
+            "messages-reaction-{}-{}-{}-{}",
+            room.key.account, room.key.room, message.id, reaction.emoji
+        )))
+        .kind(ButtonKind::Secondary)
+        .size_tokens(enzui_iced_widgets::tokens::ButtonSizeTokens {
+            height: reaction_height,
+            padding_x: text_scale.apply_px(7.0),
+            text_size: text_scale.apply_px(12.0),
+            radius: reaction_radius,
+            ..ButtonSize::Sm.tokens()
+        })
+        .enabled(
+            app.store
+                .capabilities(&room.key)
+                .supports(Capability::React),
         );
+        // The button's fill is translucent, and it overlaps the bubble.
+        reactions = reactions.push(container(button).style(move |_| container::Style {
+            background: Some(reaction_backing.into()),
+            border: iced::border::rounded(reaction_radius),
+            ..Default::default()
+        }));
     }
     let bubble = enz_chat_bubble(body, role)
         .tokens(ChatBubbleTokens {
-            footnote_gap: if message.reactions.is_empty() {
-                3.0
-            } else {
-                14.0
-            },
+            footnote_gap: 3.0,
+            // Reactions cover the bubble's lower padding.
+            reaction_overhang: reaction_height - 8.0,
             ..bubble_tokens(app)
         })
         .author(message.sender_name.as_str())
@@ -373,14 +425,14 @@ pub(super) fn bubble<'a>(
             }),
             enz_text(body)
                 .color(body_ink)
-                .size_px(f32::from(app.preferences.text_size)),
+                .size_px(message_text_size(app)),
         ]
         .spacing(8)
         .into()
     } else {
         enz_text(body)
             .color(body_ink)
-            .size_px(f32::from(app.preferences.text_size))
+            .size_px(message_text_size(app))
             .into_element()
     };
     let content = if !app.selected_messages.is_empty() {
@@ -561,26 +613,6 @@ pub(super) fn bubble<'a>(
     } else {
         content
     };
-    let content: Element<'_, Message> = if message.reactions.is_empty() {
-        content
-    } else {
-        iced::widget::stack![
-            content,
-            iced::widget::float(
-                container(reactions)
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_y(iced::alignment::Vertical::Bottom)
-                    .align_x(if message.own {
-                        iced::alignment::Horizontal::Left
-                    } else {
-                        iced::alignment::Horizontal::Right
-                    })
-            )
-            .translate(|_, _| iced::Vector::new(0.0, 24.0))
-        ]
-        .into()
-    };
     let content = super::picker::anchored(
         app,
         content,
@@ -592,6 +624,11 @@ pub(super) fn bubble<'a>(
         },
     );
     let bubble = bubble.custom_body(content, body.to_owned());
+    let bubble = if message.reactions.is_empty() {
+        bubble
+    } else {
+        bubble.reactions(reactions)
+    };
     let bubble: Element<'_, Message> = if app.selected_messages.is_empty() {
         bubble.into_element()
     } else {
@@ -646,7 +683,11 @@ pub(super) fn bubble<'a>(
     .into_element()
 }
 
-fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
+fn composer_dock<'a>(
+    app: &'a App,
+    room: &'a Conversation,
+    side_padding: f32,
+) -> Element<'a, Message> {
     let mut names: Vec<_> = app
         .typing
         .iter()
@@ -673,8 +714,8 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
     // Match the transcript's reading column to align messages and the composer.
     dock.push(
         container(enzui_iced_widgets::max_width::max_width(
-            composer(app, room),
-            TRANSCRIPT_COLUMN + 48.0,
+            composer(app, room, side_padding),
+            TRANSCRIPT_COLUMN + 2.0 * side_padding,
         ))
         .center_x(Length::Fill),
     )
@@ -684,7 +725,7 @@ fn composer_dock<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Messag
 /// The transcript's reading width (see `transcript.rs`).
 const TRANSCRIPT_COLUMN: f32 = 760.0;
 
-fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
+fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Element<'a, Message> {
     if !app.selected_messages.is_empty() {
         return container(
             enzui_iced_widgets::glass::enz_glass(
@@ -700,6 +741,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                     enz_toolbar_icon("x", Message::ClearMessageSelection)
                         .id(WidgetId::new("messages-finish-selection"))
                         .aria_label(text("messages-finish-selection"))
+                        .tooltip("")
                 ]
                 .spacing(8)
                 .align_y(iced::Alignment::Center)
@@ -708,7 +750,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
             .radius(enzui_iced_theme::text_defaults::shape_radius(|s| s.card))
             .into_element(),
         )
-        .padding([12, 20])
+        .padding([12.0, side_padding])
         .width(Length::Fill)
         .into();
     }
@@ -721,7 +763,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                 .map(str::to_owned)
                 .unwrap_or_else(|| text("messages-cannot-send-here")),
         ))
-        .padding(20)
+        .padding([20.0, side_padding])
         .width(Length::Fill)
         .into();
     }
@@ -730,7 +772,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         enz_toolbar_icon("smile", Message::TogglePopup(crate::app::Popup::Emoji))
             .id(iced::advanced::widget::Id::new("messages-emoji"))
             .aria_label(text("messages-insert-emoji"))
-            .tooltip(text("messages-emoji")),
+            .tooltip(""),
         crate::app::Popup::Emoji,
         enzui_iced_core::placement::Alignment::Start,
     );
@@ -747,7 +789,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                 .get(Capability::AttachFiles)
                 .reason()
                 .map(str::to_owned)
-                .unwrap_or_else(|| text("messages-attach-files")),
+                .unwrap_or_default(),
         )
         .enabled(attachment_enabled);
     let attachment = iced::widget::mouse_area(attachment).interaction(if attachment_enabled {
@@ -784,11 +826,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
         } else {
             "messages-send-message"
         }))
-        .tooltip(text(if app.editing.is_some() {
-            "messages-save-edit"
-        } else {
-            "messages-send-message"
-        }))
+        .tooltip("")
         .variant(if send_enabled {
             enzui_iced_widgets::toolbar_icon::ToolbarIconVariant::Primary
         } else {
@@ -890,7 +928,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                     args.set("name", file.name.as_str());
                     l10n::text_with("messages-remove-file-named", &args)
                 })
-                .tooltip(text("messages-remove-file"))
+                .tooltip("")
         ]
         .spacing(8)
         .align_y(iced::Alignment::Center);
@@ -946,7 +984,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
                 enz_toolbar_icon("x", Message::CancelReply)
                     .id(WidgetId::new("messages-cancel-reply"))
                     .aria_label(text("messages-cancel-reply-or-edit"))
-                    .tooltip(text("messages-cancel"))
+                    .tooltip("")
             ]
             .spacing(8)
             .align_y(iced::Alignment::Center),
@@ -971,7 +1009,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation) -> Element<'a, Message> {
     let drop_key = (session, room.clone());
     enzui_iced_widgets::file_drop::enz_file_drop_target_with_receipt(
         container(content)
-            .padding(if compact { [6, 8] } else { [12, 20] })
+            .padding(if compact { [6.0, 8.0] } else { [12.0, side_padding] })
             .width(Length::Fill),
         move |drop| Message::FilesDropped(session, room.clone(), drop),
     )
@@ -1019,7 +1057,7 @@ pub(super) fn bubble_tokens(app: &App) -> ChatBubbleTokens {
         bubble_padding_y: 7.0,
         bubble_min_height: 32.0,
         bubble_radius: app.preferences.bubble_radius,
-        body_size: f32::from(app.preferences.text_size),
+        body_size: message_text_size(app),
         shadow_color: iced::Color::TRANSPARENT,
         shadow_blur: 0.0,
         shadow_offset_y: 0.0,

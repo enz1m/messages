@@ -65,7 +65,9 @@ impl App {
         }
         self.popup = None;
         let purpose = Purpose::Attach(self.session(key.account), key);
-        let options = ChooserOptions::new().title("Attach files");
+        let options = ChooserOptions::new().title(crate::platform::localization::text(
+            "messages-chooser-attach-files",
+        ));
         self.start_chooser(purpose, PortalOperation::OpenMultiple, options)
     }
 
@@ -220,7 +222,9 @@ impl App {
         };
         let purpose = Purpose::Save(self.session(key.account), key, message, id);
         let options = ChooserOptions::new()
-            .title("Save attachment")
+            .title(crate::platform::localization::text(
+                "messages-chooser-save-attachment",
+            ))
             .current_name(crate::platform::files::safe_name(&file.name));
         self.start_chooser(purpose, PortalOperation::SaveFile, options)
     }

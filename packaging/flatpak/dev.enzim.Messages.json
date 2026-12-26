@@ -15,6 +15,8 @@
     "--share=network",
     "--socket=pulseaudio",
     "--talk-name=org.freedesktop.secrets",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Messages.credential.json:ro",
     "--talk-name=org.freedesktop.Notifications"
   ],
   "build-options": {
@@ -25,9 +27,13 @@
       "name": "messages",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-messages",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-messages",
         "install -Dm755 target/release/enzim-messages /app/bin/enzim-messages",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-messages --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Messages.json",
         "install -Dm644 assets/dev.enzim.Messages.desktop /app/share/applications/dev.enzim.Messages.desktop",
+        "install -Dm644 assets/dev.enzim.Messages.search-provider.ini /app/share/enzui/search-providers/dev.enzim.Messages.ini",
+        "install -Dm644 assets/dev.enzim.Messages.service /app/share/dbus-1/services/dev.enzim.Messages.service",
         "install -Dm644 packaging/flatpak/dev.enzim.Messages.metainfo.xml /app/share/metainfo/dev.enzim.Messages.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Messages.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Messages.svg",
         "install -Dm644 LICENSE /app/share/licenses/dev.enzim.Messages/LICENSE",
@@ -45,8 +51,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/messages/releases/download/v0.1.15/messages-cargo-vendor-0.1.15.tar.xz",
-          "sha256": "6fdf0fadc1c20726bcd622fc1601ad2f1312db89171a71fed8c378d2e5146108",
+          "url": "https://github.com/enz1m/messages/releases/download/v0.1.23/messages-cargo-vendor-0.1.23.tar.xz",
+          "sha256": "140f7dbfe5f0233ec8c5d37afe4120962a1ebe4bfb5e71ede55aae7706492b22",
           "strip-components": 1
         },
         {

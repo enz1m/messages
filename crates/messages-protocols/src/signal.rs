@@ -157,6 +157,8 @@ impl Signal {
             reply_to: None,
             has_older: false,
             pagination: None,
+            invited: false,
+            invited_by: None,
         }
     }
 
@@ -434,7 +436,16 @@ impl Adapter for Signal {
                 batch.conversations.push(conversation);
             }
         }
-        self.receive_batch(cursor, &mut batch).await?;
+        if let Err(error) = self.receive_batch(cursor, &mut batch).await {
+            // Signal does not hand out again what was already read. The next sync meets the error.
+            let received = !batch.messages.is_empty()
+                || !batch.changes.is_empty()
+                || !batch.device_reads.is_empty()
+                || !batch.read_through.is_empty();
+            if !received {
+                return Err(error);
+            }
+        }
         if batch.cursor.is_none() {
             batch.cursor = Some("0".into());
         }

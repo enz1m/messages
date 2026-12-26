@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use messages_core::MessageStore;
 use serde::{Deserialize, Serialize};
-use std::io::Read;
+use std::io::BufReader;
 mod encryption;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -92,29 +92,28 @@ pub async fn load(path: PathBuf) -> Result<Option<Snapshot>, String> {
         .parent()
         .unwrap_or(std::path::Path::new("."))
         .to_owned();
-    let bytes = tokio::task::spawn_blocking(move || {
+    let snapshot = tokio::task::spawn_blocking(move || {
         let file = match enzui_iced_core::atomic_state::open_state_file_nofollow(&path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err("Saved conversations could not be opened.".to_owned()),
             Ok(file) => file,
         };
-        let mut bytes = Vec::new();
-        file.take(32 * 1024 * 1024 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "Saved conversations could not be read.".to_owned())?;
-        if bytes.len() > 32 * 1024 * 1024 {
-            return Err("The saved conversation file is too large to load.".to_owned());
-        }
-        Ok(Some(bytes))
+        let reader = BufReader::new(file);
+        let snapshot: Snapshot = serde_json::from_reader(reader).map_err(|error| {
+            if error.is_io() {
+                "Saved conversations could not be read.".to_owned()
+            } else {
+                "Saved conversations could not be decoded. The original file has been preserved."
+                    .to_owned()
+            }
+        })?;
+        Ok(Some(snapshot))
     })
     .await
     .map_err(|_| "Saved conversations could not be read.".to_owned())??;
-    let Some(bytes) = bytes else {
+    let Some(mut snapshot) = snapshot else {
         return Ok(None);
     };
-    let mut snapshot: Snapshot = serde_json::from_slice(&bytes).map_err(
-        |_| "Saved conversations could not be decoded. The original file has been preserved.",
-    )?;
     if snapshot.version != 1 {
         return Err("This saved state uses a newer Messages version.".into());
     }

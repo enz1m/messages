@@ -80,6 +80,7 @@ impl App {
             .retain(|key| key.room.account != account);
         self.syncing.remove(&account);
         self.sync_retry.remove(&account);
+        self.sync_fingerprints.remove(&account);
         self.managed_login_checks.remove(&account);
         self.file_tasks
             .retain(|purpose, _| purpose.session().account != account);
@@ -87,6 +88,7 @@ impl App {
         self.file_operations
             .retain(|purpose| purpose.session().account != account);
         self.history_busy.retain(|key| key.account != account);
+        self.invite_busy.retain(|key| key.account != account);
         self.history_errors.retain(|key, _| key.account != account);
         self.credential_restoring.remove(&account);
         self.cursors.remove(&account);

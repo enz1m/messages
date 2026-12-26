@@ -6,6 +6,10 @@ use super::{App, Dialog, Message, phone};
 
 impl App {
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        #[cfg(feature = "center")]
+        if let Message::Center(event) = message {
+            return self.center_event(event);
+        }
         if self.stop_mode.is_some() && !message.allowed_while_stopping() {
             return Task::none();
         }
@@ -13,6 +17,8 @@ impl App {
         let selected_before = self.selected.clone();
         let reconcile = message.changes_transcript_content();
         let task = self.reduce(message);
+        let searched = self.open_searched();
+        self.refresh_desktop_search();
         self.present_notice();
         let transcript = self.maintain_transcript(selected_before != self.selected, reconcile);
         let avatars = self.save_avatars();
@@ -31,12 +37,14 @@ impl App {
         let stop = self.advance_stop();
         self.publish_lifecycle();
         browser_cleanup.chain(Task::batch([
-            task, call_ui, cleanup, stop, transcript, avatars,
+            task, searched, call_ui, cleanup, stop, transcript, avatars,
         ]))
     }
 
-    pub(super) fn reduce(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn reduce(&mut self, message: Message) -> Task<Message> {
         match message {
+            #[cfg(feature = "center")]
+            Message::Center(_) => {}
             Message::WorkCompleted(completion, message) => {
                 completion.finish();
                 let task = self.reduce(*message);
@@ -77,7 +85,6 @@ impl App {
             Message::ShowShortcuts => {
                 let task = self.open_dialog(Dialog::Settings);
                 self.settings_page = "shortcuts".into();
-                self.settings_drilled_in = true;
                 return task;
             }
             Message::ToggleBubblePicker(side) => {
@@ -189,6 +196,10 @@ impl App {
                 }
             }
             Message::DeleteConversation(key) => return self.delete_conversation(key),
+            Message::RespondInvite(key, accept) => return self.respond_invite(key, accept),
+            Message::InviteResponded(session, key, accept, result) => {
+                return self.finish_invite_response(session, key, accept, result);
+            }
             Message::AttachFiles => return self.attach_files(),
             Message::FilesDropped(session, room, drop) => {
                 return self.dropped_files(session, room, drop);
@@ -273,17 +284,22 @@ impl App {
                 self.account_filter = id;
                 self.show_detail = false;
             }
+            Message::AboutLink(link) => {
+                link.open();
+            }
             Message::SettingsPage(page) => {
                 self.shortcut_armed = None;
                 self.settings_page = page;
-                self.settings_drilled_in = true;
+                if matches!(self.dialog, Some(super::Dialog::AccountSettings(_))) {
+                    let focus = self.open_dialog(super::Dialog::Settings);
+                    if self.settings_page == "devices" {
+                        return focus.chain(self.device_event(super::devices::Event::Refresh));
+                    }
+                    return focus;
+                }
                 if self.settings_page == "devices" {
                     return self.device_event(super::devices::Event::Refresh);
                 }
-                self.devices.stop();
-            }
-            Message::SettingsOverview => {
-                self.settings_drilled_in = false;
                 self.devices.stop();
             }
             Message::WindowResized(size) => {
@@ -359,6 +375,8 @@ impl App {
             }
             Message::Launched => {
                 let (opened, raise) = self.instance.drain(None);
+                let (chosen, show) = self.instance.drain_searches(None);
+                self.desktop_search.chosen.extend(chosen);
                 // `sms:` links (the shell's Phone and its notifications open texts here)
                 let links: Vec<String> = opened
                     .into_iter()
@@ -368,9 +386,11 @@ impl App {
                     })
                     .collect();
                 let open = self.open_links(links);
-                return Task::batch([raise, self.lifecycle_wake(), open]);
+                return Task::batch([raise, show, self.lifecycle_wake(), open]);
             }
             Message::PhoneTexts(event) => return self.phone_texts(event),
+            #[cfg(feature = "center")]
+            Message::BackgroundTaskRefused => {}
             Message::ToggleSidebarOverflow => {
                 self.sidebar_overflow_open = !self.sidebar_overflow_open
             }
@@ -772,6 +792,7 @@ impl App {
                     .collect();
                 let mut tasks = vec![
                     save,
+                    self.restart_services(),
                     self.presence_tick(),
                     self.load_previews(),
                     self.load_avatars(),

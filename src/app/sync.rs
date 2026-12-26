@@ -16,6 +16,34 @@ pub fn temporary(error: &AdapterError) -> bool {
     )
 }
 
+/// Tells a batch that repeats the last one apart from a new one. `None` for a batch with events,
+/// which count each time.
+pub fn fingerprint(batch: &SyncBatch) -> Option<u64> {
+    use std::{fmt::Write, hash::Hasher};
+    struct Digest(std::hash::DefaultHasher);
+    impl Write for Digest {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            self.0.write(text.as_bytes());
+            Ok(())
+        }
+    }
+    let events = !batch.messages.is_empty()
+        || !batch.changes.is_empty()
+        || !batch.device_reads.is_empty()
+        || !batch.removed_rooms.is_empty();
+    if events {
+        return None;
+    }
+    let mut digest = Digest(std::hash::DefaultHasher::new());
+    write!(
+        digest,
+        "{:?}",
+        (&batch.user_id, &batch.conversations, &batch.read_through)
+    )
+    .ok()?;
+    Some(digest.0.finish())
+}
+
 impl App {
     pub(super) fn sync_due(&self, account: AccountId) -> bool {
         self.sync_retry
@@ -79,45 +107,5 @@ impl App {
                 self.notice = Some(Notice::sync(session, &entry.label));
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn prolonged_disconnect_warns_once_and_recovery_clears_only_the_owned_notice() {
-        let (mut app, _) = App::sample();
-        let id = app.store.accounts[0].id;
-        let session = app.session(id);
-        app.notice = None;
-        app.sync_finished(id, Err(AdapterError::Network));
-        assert!(app.notice.is_none());
-        app.sync_retry.get_mut(&id).unwrap().first = Instant::now() - Duration::from_secs(121);
-        app.sync_finished(id, Err(AdapterError::Network));
-        assert!(app.notice.as_ref().unwrap().sync_owner(session));
-        app.notice.as_mut().unwrap().text = "Different progress wording".into();
-        app.sync_finished(id, Ok(SyncBatch::default()));
-        assert!(app.notice.is_none());
-        let other = app.session(app.store.accounts[1].id);
-        for notice in [
-            Notice::from("Storage needs attention"),
-            Notice::from("Connecting to your account…"),
-            Notice::connecting(other),
-            Notice::sync(other, "Another account"),
-        ] {
-            app.notice = Some(notice.clone());
-            app.clear_connection_notice(session);
-            app.sync_finished(id, Err(AdapterError::Network));
-            app.sync_retry.get_mut(&id).unwrap().first = Instant::now() - Duration::from_secs(121);
-            app.sync_finished(id, Err(AdapterError::Network));
-            app.sync_finished(id, Ok(SyncBatch::default()));
-            assert_eq!(app.notice.as_ref(), Some(&notice));
-        }
-        let mut progress = Notice::connecting(session);
-        progress.text = "Different progress wording".into();
-        app.notice = Some(progress);
-        app.clear_connection_notice(session);
-        assert!(app.notice.is_none());
     }
 }

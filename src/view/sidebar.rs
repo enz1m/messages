@@ -76,6 +76,7 @@ pub(super) fn conversation_list(
                 },
                 time: room.updated_at().map(l10n::format_time).unwrap_or_default(),
                 unread: room.unread,
+                invited: room.invited,
                 muted: room.muted,
                 avatar: avatar_tokens(app, &room.title),
                 photo: app.avatar_image(&room.key),
@@ -225,6 +226,7 @@ struct ConversationRow {
     preview: String,
     time: String,
     unread: u32,
+    invited: bool,
     muted: bool,
     avatar: AvatarTokens,
     photo: Option<iced::widget::image::Handle>,
@@ -237,7 +239,7 @@ fn conversation_row(room: &ConversationRow) -> Element<'static, Message> {
     let title = enz_text(room.title.clone())
         .color(room.ink)
         .size(TextSize::Body)
-        .weight_rung(if room.unread > 0 {
+        .weight_rung(if room.unread > 0 || room.invited {
             enzui_iced_theme::WeightRung::Semibold
         } else {
             enzui_iced_theme::WeightRung::Medium
@@ -267,7 +269,12 @@ fn conversation_row(room: &ConversationRow) -> Element<'static, Message> {
             .wrap(true)
             .lines(2)
             .width(Length::Fill),
-        if room.unread > 0 {
+        if room.invited {
+            enz_badge(&text("messages-invite-badge"))
+                .size(BadgeSize::Sm)
+                .tone(BadgeTone::AccentStrong)
+                .into_element()
+        } else if room.unread > 0 {
             enz_badge(&l10n::format_number(room.unread))
                 .size(BadgeSize::Sm)
                 .tone(if room.muted {
@@ -364,7 +371,7 @@ fn account_dock(app: &App, available_width: f32) -> Element<'_, Message> {
                 .any(|account| account.id == id)
         }))
         .aria_label(text("messages-more-accounts"))
-        .tooltip(text("messages-more-accounts"))
+        .tooltip("")
         .relinquish_focus_while(open)
         .reclaim_focus_on_return((!open).then_some(token.clone()))
         .into_element();

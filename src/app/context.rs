@@ -168,13 +168,13 @@ impl App {
                     Item::command(Command::Select, text("messages-select-message"))
                         .icon("circle-check"),
                 );
-                if let (Some(_), messages_core::Delivery::Failed(_)) =
-                    (message.transaction, &message.delivery)
-                {
-                    entries.push(
-                        Item::command(Command::Retry, text("messages-context-retry"))
-                            .icon("refresh-cw"),
-                    );
+                let again = match message.delivery {
+                    messages_core::Delivery::Failed(_) => Some("messages-context-retry"),
+                    messages_core::Delivery::Uncertain => Some("messages-send-again"),
+                    _ => None,
+                };
+                if let (Some(_), Some(label)) = (message.transaction, again) {
+                    entries.push(Item::command(Command::Retry, text(label)).icon("refresh-cw"));
                 }
                 (
                     entries,

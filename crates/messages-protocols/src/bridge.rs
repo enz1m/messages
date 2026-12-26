@@ -231,6 +231,17 @@ impl Adapter for Bridge {
         Ok(())
     }
 
+    async fn respond_invite(&self, room: &RoomKey, accept: bool) -> Result<(), AdapterError> {
+        self.validate_room(room)?;
+        let operation = if accept {
+            "accept_invite"
+        } else {
+            "decline_invite"
+        };
+        self.call(operation, json!({"chat_id": room.room})).await?;
+        Ok(())
+    }
+
     async fn login_state(&self) -> Result<crate::login::LoginState, AdapterError> {
         use crate::login::LoginState;
         self.status().await?;

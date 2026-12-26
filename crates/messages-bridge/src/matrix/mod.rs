@@ -12,6 +12,7 @@ use std::{
 };
 
 use async_trait::async_trait;
+use futures_util::FutureExt;
 use matrix_sdk::{Client, config::SyncSettings};
 use messages_core::{Capabilities, Capability, Conversation, Encryption, RoomKey, RoomKind};
 use messages_protocols::bridge::{API_VERSION, BridgeStatus};
@@ -59,13 +60,18 @@ pub(super) async fn save_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()
     tokio::task::spawn_blocking(move || auth::save_private_sync(&path, &bytes)).await?
 }
 
+/// The web page that identifies this app to servers it registers with for browser sign-in.
+/// They refuse an app without a public HTTPS address.
+const APP_ADDRESS: &str = "https://enzim.dev/";
+
 impl Matrix {
     pub async fn prepare(directory: &Path, homeserver: &str) -> anyhow::Result<Arc<Self>> {
         Self::prepare_with_client_uri(directory, homeserver, None).await
     }
 
     /// Prepare an isolated account with its application's HTTPS OAuth identity.
-    /// Without an explicit address, use the identity supplied when building the helper.
+    /// Without an explicit address, use the one supplied when building the helper, then
+    /// [`APP_ADDRESS`].
     pub async fn prepare_with_client_uri(
         directory: &Path,
         homeserver: &str,
@@ -88,6 +94,7 @@ impl Matrix {
     ) -> anyhow::Result<Arc<Self>> {
         let client_uri = client_uri
             .or(option_env!("MESSAGES_MATRIX_CLIENT_URI"))
+            .or(Some(APP_ADDRESS))
             .map(str::to_owned);
         let session_file = auth::SessionFile::new(directory, store_key);
         let key_path = directory.join("database-key");
@@ -112,6 +119,8 @@ impl Matrix {
             .homeserver_url(homeserver)
             .sqlite_store(directory.join("sdk"), Some(&key))
             .handle_refresh_tokens()
+            // Messages keeps its own history; a second copy could only fail the sync.
+            .with_event_cache(false)
             .with_encryption_settings(matrix_sdk::encryption::EncryptionSettings {
                 backup_download_strategy:
                     matrix_sdk::encryption::BackupDownloadStrategy::AfterDecryptionFailure,
@@ -164,8 +173,8 @@ impl Matrix {
             tokio::select! { _ = notified => {}, _ = shutdown.changed() => return Ok(()) }
         }
         tokio::select! {
-            result = self.sync(shutdown.clone()) => result,
-            result = self.receive_keys(shutdown) => result,
+            result = self.sync(shutdown.clone()).boxed() => result,
+            result = self.receive_keys(shutdown).boxed() => result,
         }
     }
 
@@ -226,11 +235,16 @@ impl Matrix {
                                 reply_to: None,
                                 has_older: true,
                                 pagination: update.timeline.prev_batch.clone(),
+                                invited: false,
+                                invited_by: None,
                             });
                         }
                         if let Some(existing) = cache.store.room_mut(&key) {
                             existing.title = title;
                             existing.encryption = encryption;
+                            existing.invited = false;
+                            existing.invited_by = None;
+                            existing.capabilities = capabilities();
                         }
                         let own = self.client.user_id().map(|id| id.as_str()).unwrap_or("");
                         let mut encrypted_events = false;
@@ -286,6 +300,83 @@ impl Matrix {
                         cache.persist().await?;
                         if encrypted_events {
                             self.decryption_needed.notify_one();
+                        }
+                    }
+                    for (id, _) in response.rooms.invited {
+                        let Some(room) = self.client.get_room(&id) else {
+                            continue;
+                        };
+                        let key = RoomKey::new(uuid::Uuid::nil(), id.as_str());
+                        let title = room
+                            .display_name()
+                            .await
+                            .map(|name| name.to_string())
+                            .unwrap_or_else(|_| id.to_string());
+                        let direct = room.is_direct().await.unwrap_or(false);
+                        let invited_by = room
+                            .invite_details()
+                            .await
+                            .ok()
+                            .and_then(|details| details.inviter)
+                            .map(|inviter| {
+                                inviter
+                                    .display_name()
+                                    .filter(|name| !name.is_empty())
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| inviter.user_id().to_string())
+                            });
+                        let mut cache = self.cache.lock().await;
+                        if let Some(existing) = cache.store.room_mut(&key) {
+                            existing.title = title;
+                            existing.invited = true;
+                            existing.invited_by = invited_by;
+                            existing.capabilities = Capabilities::default();
+                        } else {
+                            cache.store.conversations.push(Conversation {
+                                key,
+                                title,
+                                subtitle: "Matrix".into(),
+                                kind: if direct {
+                                    RoomKind::Direct
+                                } else {
+                                    RoomKind::Group
+                                },
+                                members: Vec::new(),
+                                unread: 0,
+                                pinned: false,
+                                muted: false,
+                                muted_until: None,
+                                avatar_revision: 0,
+                                group_name: None,
+                                parent_room: None,
+                                archived: false,
+                                encryption: Encryption::Transport,
+                                capabilities: Capabilities::default(),
+                                messages: Vec::new(),
+                                draft: String::new(),
+                                draft_attachments: Vec::new(),
+                                reply_to: None,
+                                has_older: false,
+                                pagination: None,
+                                invited: true,
+                                invited_by,
+                            });
+                        }
+                        cache.persist().await?;
+                    }
+                    if !response.rooms.left.is_empty() {
+                        let mut cache = self.cache.lock().await;
+                        let before = cache.store.conversations.len();
+                        cache.store.conversations.retain(|room| {
+                            !room.invited
+                                || !response
+                                    .rooms
+                                    .left
+                                    .keys()
+                                    .any(|left| left.as_str() == room.key.room)
+                        });
+                        if cache.store.conversations.len() != before {
+                            cache.persist().await?;
                         }
                     }
                     save_private(

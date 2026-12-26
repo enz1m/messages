@@ -275,7 +275,11 @@ impl App {
         let session = self.session(id);
         self.track_job(
             super::jobs::Kind::Sync,
-            async move { adapter.sync(cursor.as_deref()).await },
+            async move {
+                let mut batch = adapter.sync(cursor.as_deref()).await?;
+                batch.fingerprint = super::sync::fingerprint(&batch);
+                Ok(batch)
+            },
             move |result| session.wrap(Message::Synced(id, result)),
         )
     }
@@ -302,6 +306,12 @@ impl App {
             self.changed();
             return;
         }
+        // Helpers send every chat again each time. Only something new is worth saving.
+        let mut changed = batch.fingerprint.is_none()
+            || self.sync_fingerprints.get(&id).copied() != batch.fingerprint;
+        if let Some(fingerprint) = batch.fingerprint {
+            self.sync_fingerprints.insert(id, fingerprint);
+        }
         if let Some(cursor) = batch.cursor {
             self.cursors.insert(id, cursor);
         }
@@ -311,6 +321,7 @@ impl App {
             .iter_mut()
             .find(|account| account.id == id)
         {
+            changed |= account.connection != ConnectionState::Online;
             account.connection = ConnectionState::Online;
             if let Some(user) = batch.user_id {
                 if let Some(config) = self
@@ -338,7 +349,11 @@ impl App {
                 .into_iter()
                 .filter(|message| self.store.admits_message(&key, message))
                 .collect::<Vec<_>>();
-            if !known && self.store.chat_was_deleted(&key) && messages.is_empty() {
+            if !known
+                && !incoming.invited
+                && self.store.chat_was_deleted(&key)
+                && messages.is_empty()
+            {
                 continue;
             }
             if let Some(existing) = self.store.room_mut(&key) {
@@ -350,6 +365,8 @@ impl App {
                 existing.kind = incoming.kind;
                 existing.capabilities = incoming.capabilities;
                 existing.encryption = incoming.encryption;
+                existing.invited = incoming.invited;
+                existing.invited_by = incoming.invited_by;
                 if existing.subtitle != "Signal" || !incoming.members.is_empty() {
                     existing.members = incoming.members;
                 }
@@ -413,6 +430,8 @@ impl App {
                     reply_to: None,
                     has_older: false,
                     pagination: None,
+                    invited: false,
+                    invited_by: None,
                 });
             }
             let _ = self.merge_live_messages(&key, messages);
@@ -431,6 +450,18 @@ impl App {
             if key.account == id {
                 self.store.mark_chat_read(&key, through);
                 self.withdraw_room_notification(&key);
+            }
+        }
+        for key in batch.removed_rooms {
+            if key.account == id && self.store.room(&key).is_some_and(|room| room.invited) {
+                self.store.conversations.retain(|room| room.key != key);
+                if self.selected.as_ref() == Some(&key) {
+                    self.selected = self
+                        .store
+                        .conversations
+                        .first()
+                        .map(|room| room.key.clone());
+                }
             }
         }
         for typing in batch.typing {
@@ -455,7 +486,9 @@ impl App {
         self.notify_unread(id);
         self.clear_connection_notice(self.session(id));
         self.admit_call_invites(id, batch.calls);
-        self.changed();
+        if changed {
+            self.changed();
+        }
     }
     fn merge_live_messages(
         &mut self,

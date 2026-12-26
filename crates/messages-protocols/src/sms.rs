@@ -182,6 +182,8 @@ impl Sms {
             reply_to: None,
             has_older,
             pagination: None,
+            invited: false,
+            invited_by: None,
         }
     }
 }

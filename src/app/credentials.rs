@@ -146,8 +146,13 @@ impl App {
         self.save()
     }
 
-    pub(super) fn restore_accounts(&mut self) -> Task<Message> {
-        if self.loading || self.demo || self.persistence_blocked || self.stopping() {
+    pub(crate) fn restore_accounts(&mut self) -> Task<Message> {
+        if self.windowless
+            || self.loading
+            || self.demo
+            || self.persistence_blocked
+            || self.stopping()
+        {
             return Task::none();
         }
         let credentials = self.credentials.clone();

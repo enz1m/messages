@@ -115,6 +115,9 @@ pub enum AccountField {
 
 #[derive(Clone, Debug)]
 pub enum Message {
+    AboutLink(enzui_iced_widgets::about_dialog::AboutLink),
+    #[cfg(feature = "center")]
+    Center(enzui_iced_agent::center::ConnectorEvent),
     WorkCompleted(jobs::Completion, Box<Message>),
     WorkChanged,
     LifecycleWindow(
@@ -150,6 +153,8 @@ pub enum Message {
     ),
     AttachFiles,
     DeleteConversation(RoomKey),
+    RespondInvite(RoomKey, bool),
+    InviteResponded(lifecycle::Session, RoomKey, bool, Result<(), String>),
     RemoveAttachment(uuid::Uuid),
     ChooserWake,
     ChooserWindow(Uuid, Option<iced::window::Id>),
@@ -187,7 +192,6 @@ pub enum Message {
     FileFinished(files::Purpose, Result<(), String>),
     Context(ContextTarget, iced::Point),
     SettingsPage(String),
-    SettingsOverview,
     AccountFilter(Option<AccountId>),
     ToggleRoomBranch(RoomKey),
     ThreadName(String),
@@ -243,6 +247,8 @@ pub enum Message {
     Launched,
     /// The phone's texts: SIMs, texts sent later, blocking, opening a number (`phone.rs`)
     PhoneTexts(phone::TextsEvent),
+    #[cfg(feature = "center")]
+    BackgroundTaskRefused,
     ToggleOverflow,
     ToggleSidebarOverflow,
     DismissSidebarOverflow,
@@ -385,7 +391,6 @@ pub struct App {
     pub settings_page: String,
     pub devices: devices::State,
     pub calls: calls::State,
-    pub settings_drilled_in: bool,
     pub popup: Option<Popup>,
     pub shared_section: SharedSection,
     pub store: MessageStore,
@@ -398,6 +403,7 @@ pub struct App {
     pub account_filter: Option<AccountId>,
     pub selected_messages: HashSet<String>,
     pub collapsed_rooms: HashSet<RoomKey>,
+    pub invite_busy: HashSet<RoomKey>,
     pub composer_height: f32,
     pub phone_texts: phone::PhoneTexts,
     pub search: String,
@@ -408,6 +414,7 @@ pub struct App {
     pub dialogs: DialogStack<Dialog>,
     pub confirmation: enzui_iced_core::confirm::ConfirmState,
     pub instance: enzui_iced_widgets::single_instance::SingleInstance,
+    pub(crate) desktop_search: crate::desktop_search::DesktopSearch,
     pub jobs: jobs::Registry,
     pub send_admissions: HashMap<Uuid, jobs::Completion>,
     pub stop_control: Option<enzui_iced_core::activation::lifecycle::StopControl>,
@@ -415,6 +422,17 @@ pub struct App {
     pub boot_nonce: Uuid,
     pub overflow_open: bool,
     pub sidebar_overflow_open: bool,
+    #[cfg(feature = "center")]
+    pub(crate) center: Option<enzui_iced_agent::center::CenterHost<crate::center::CenterCall>>,
+    #[cfg(feature = "center")]
+    pub(crate) center_present_requested: bool,
+    /// Tasks started without a window; the window still receives their results.
+    #[cfg(feature = "center")]
+    pub(crate) background_tasks:
+        Option<std::sync::Arc<enzui_iced_agent::center::task_host::TaskHost<Message>>>,
+    /// Running without a window. Accounts stay disconnected, because received
+    /// messages are only saved while there is one.
+    pub(crate) windowless: bool,
     pub notice: Option<notice::Notice>,
     pub notice_toasts: enzui_iced_widgets::toast_host::ToastHost,
     pub notice_toast: Option<(enzui_iced_widgets::toast_host::ToastId, notice::Notice)>,
@@ -431,6 +449,7 @@ pub struct App {
     pub services_stopping: bool,
     pub managed_login_checks: HashMap<AccountId, std::time::Instant>,
     pub managed_hosts: HashMap<AccountId, Arc<crate::platform::services::Host>>,
+    service_starts: HashMap<AccountId, services::Starts>,
     pub new_account: Option<AccountId>,
     pub new_recipient: String,
     pub new_busy: bool,
@@ -447,6 +466,8 @@ pub struct App {
     pub cursors: HashMap<AccountId, String>,
     pub syncing: HashSet<AccountId>,
     pub sync_retry: HashMap<AccountId, sync::Retry>,
+    /// What each account's last sync contained.
+    sync_fingerprints: HashMap<AccountId, u64>,
     pub loading: bool,
     pub persistence_blocked: bool,
     pub revision: u64,
@@ -552,7 +573,6 @@ impl App {
             settings_page: "accounts".into(),
             devices: Default::default(),
             calls: Default::default(),
-            settings_drilled_in: false,
             popup: None,
             shared_section: SharedSection::default(),
             store,
@@ -565,6 +585,7 @@ impl App {
             account_filter: None,
             selected_messages: HashSet::new(),
             collapsed_rooms: HashSet::new(),
+            invite_busy: HashSet::new(),
             composer_height: 94.0,
             phone_texts: phone::PhoneTexts::default(),
             search: String::new(),
@@ -575,6 +596,7 @@ impl App {
             dialogs: DialogStack::new(),
             confirmation: enzui_iced_core::confirm::ConfirmState::new(None),
             instance: enzui_iced_widgets::single_instance::SingleInstance::standalone(),
+            desktop_search: crate::desktop_search::DesktopSearch::default(),
             jobs: jobs::Registry::default(),
             send_admissions: HashMap::new(),
             stop_control: None,
@@ -582,6 +604,13 @@ impl App {
             boot_nonce: Uuid::new_v4(),
             overflow_open: false,
             sidebar_overflow_open: false,
+            #[cfg(feature = "center")]
+            center: None,
+            #[cfg(feature = "center")]
+            center_present_requested: false,
+            #[cfg(feature = "center")]
+            background_tasks: None,
+            windowless: false,
             notice: None,
             notice_toasts: enzui_iced_widgets::toast_host::ToastHost::new()
                 .id_prefix("messages-toast"),
@@ -598,6 +627,7 @@ impl App {
             services_stopping: false,
             managed_login_checks: HashMap::new(),
             managed_hosts: HashMap::new(),
+            service_starts: HashMap::new(),
             new_account: None,
             new_recipient: String::new(),
             new_busy: false,
@@ -614,6 +644,7 @@ impl App {
             cursors: HashMap::new(),
             syncing: HashSet::new(),
             sync_retry: HashMap::new(),
+            sync_fingerprints: HashMap::new(),
             loading: true,
             persistence_blocked: false,
             revision: 0,
@@ -708,19 +739,26 @@ impl App {
         self.themes.iced_theme()
     }
 
-    pub fn subscription(&self) -> Subscription<Message> {
-        let tick = if self.adapters.is_empty()
-            && self.typing.is_empty()
-            && !self
+    fn needs_ticks(&self) -> bool {
+        !self.adapters.is_empty()
+            || self
+                .service_starts
+                .values()
+                .any(|starts| starts.due.is_some())
+            || !self.typing.is_empty()
+            || self
                 .store
                 .conversations
                 .iter()
                 .any(|room| room.muted_until.is_some())
-            && self.revision == self.saved_revision
-        {
-            Subscription::none()
-        } else {
+            || self.revision != self.saved_revision
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        let tick = if self.needs_ticks() {
             iced::time::every(std::time::Duration::from_secs(2)).map(|_| Message::Tick)
+        } else {
+            Subscription::none()
         };
         Subscription::batch([
             self.notifications
@@ -730,6 +768,10 @@ impl App {
                 .subscription()
                 .map(|event| Message::Theme(Box::new(event))),
             self.instance.subscription(|_| Message::Launched),
+            #[cfg(feature = "center")]
+            self.center_subscription(),
+            #[cfg(feature = "center")]
+            self.background_subscription(),
             iced::event::listen_with(|event, status, _| match event {
                 iced::Event::Window(iced::window::Event::Focused) => {
                     Some(Message::WindowFocused(true))
@@ -802,7 +844,7 @@ impl App {
         self.revision = self.revision.saturating_add(1);
     }
 
-    fn save(&mut self) -> Task<Message> {
+    pub(crate) fn save(&mut self) -> Task<Message> {
         if self.saving
             || self.loading
             || self.persistence_blocked

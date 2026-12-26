@@ -425,7 +425,6 @@ async fn desktop_notifications_enforce_delivery_policy_and_trusted_server_action
     .await
     .unwrap();
     assert_eq!(app.settings_page, "notifications");
-    assert!(app.settings_drilled_in);
     assert_eq!(app.selected, selected);
     assert!(app.notification_bindings.is_empty());
     app_history_and_foreground_are_quiet(client.clone(), &mut messages, &mut closed_ids).await;

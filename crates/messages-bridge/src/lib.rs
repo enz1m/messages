@@ -1,6 +1,9 @@
 //! Local native protocol hosts. Cryptographic sessions stay in the owning SDK;
 //! the desktop receives a versioned, capability-limited view of the account.
 
+// The Matrix SDK nests its request futures deeper than the default limit.
+#![recursion_limit = "256"]
+
 pub mod cache;
 pub mod host;
 #[cfg(feature = "matrix")]

@@ -8,6 +8,48 @@
 - `sms:` links open the conversation with that number, also in a Messages window that is already
   open.
 
+## 0.1.23 — 2026-12-24
+
+- Newer Matrix encryption library with security fixes. Your accounts, encryption keys and chats stay as they are.
+
+## 0.1.22 — 2026-12-23
+
+- A chat opens at its newest message.
+- Reactions have a pill of their own and stay inside the chat.
+- Accept or decline invitations to Matrix rooms.
+- An account's settings open inside Settings.
+- Search on the desktop also finds chats by name.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
+## Unreleased
+
+- The desktop's Search finds chats by name and can open one with your text ready to send. Message text is never shown there, and Settings › Search can turn it off.
+- Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
+- Reactions sit on a small pill of their own at the edge of the bubble.
+
+## 0.1.21 — 2026-12-22
+
+- The sidebar is wider, so long translated titles are no longer cut off.
+
+## 0.1.20 — 2026-12-20
+
+- Keep headless Assistant background worker headless on empty startup single-instance wake.
+
+## 0.1.19 — 2026-12-20
+
+- Add headless Assistant tools to list conversations, search messages, and draft replies.
+
+## 0.1.18
+
+- Open About in Settings to see the app version, licence, website and source code.
+
+## 0.1.17
+
+- This update includes enzUI support for clearing search fields and more even borders around full-width content.
+
 ## 0.1.16
 
 - Screen readers can now see and read the app.

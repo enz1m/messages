@@ -9,7 +9,7 @@ use crate::app::AccountField;
 
 pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> {
     let (title, body): (String, Element<'_, Message>) = match dialog {
-        Dialog::Settings => return super::settings::view(app),
+        Dialog::Settings => return super::settings::view(app, None),
         Dialog::Call => (text("messages-call"), super::calls::view(app)),
         Dialog::ConnectAccount => (text("messages-connect-account"), connect_account(app)),
         Dialog::NewConversation => (
@@ -36,20 +36,17 @@ pub(super) fn dialog<'a>(app: &'a App, dialog: &Dialog) -> Element<'a, Message> 
             ),
             super::account_login::view(app, *id),
         ),
-        Dialog::AccountSettings(id) => (
-            text("messages-account-settings"),
-            super::settings::account(app, *id),
-        ),
+        Dialog::AccountSettings(id) => return super::settings::view(app, Some(*id)),
         Dialog::RemoveAccount(id) => return remove_account(app, *id),
     };
     let radius = enzui_iced_theme::text_defaults::shape_radius(|s| s.dialog);
     let inset = enzui_iced_widgets::modal_surface::close_inset(radius);
     let header = container(enz_text(title).size(TextSize::Title3).width(Length::Fill))
-        .height(enzui_iced_widgets::modal_surface::CLOSE_CONTROL_SIZE)
+        .height(enzui_iced_widgets::modal_surface::close_control_size())
         .align_y(iced::Alignment::Center)
         .padding(
             iced::Padding::ZERO
-                .right(enzui_iced_widgets::modal_surface::CLOSE_CONTROL_SIZE + inset),
+                .right(enzui_iced_widgets::modal_surface::close_control_size() + inset),
         );
     let content = column![header, body].spacing(20);
     enz_modal_surface(content.into())
