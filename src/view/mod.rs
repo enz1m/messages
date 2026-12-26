@@ -87,9 +87,8 @@ pub fn root(app: &App) -> Element<'_, Message> {
         themed(app, || {
             enz_title_bar()
                 // on an enzimOS phone the app is Chats (texts as well as Signal, Matrix, WhatsApp),
-                // its list the main screen: the large title, as the other apps'
+                // its list the main screen
                 .title(if enzui_iced_widgets::phone::phone_os() { "Chats".to_owned() } else { text("messages-messages") })
-                .phone_large_title(true)
                 .actions(app_actions(), Message::ToggleSidebarOverflow)
                 .action_menu_id_prefix("messages-sidebar-actions")
                 .action_overflow_trigger_id("messages-sidebar-actions-overflow")
@@ -217,10 +216,8 @@ fn titlebar(app: &App) -> Element<'_, Message> {
             .fluid_content(70.0)
             .actions(room_actions(app, room), Message::ToggleOverflow);
     } else {
-        // the list: the app's main screen (Chats on an enzimOS phone), the large title there
-        bar = bar
-            .title(if enzui_iced_widgets::phone::phone_os() { "Chats".to_owned() } else { text("messages-messages") })
-            .phone_large_title(true);
+        // the list: the app's main screen (Chats on an enzimOS phone)
+        bar = bar.title(if enzui_iced_widgets::phone::phone_os() { "Chats".to_owned() } else { text("messages-messages") });
         if app.window_size.width < 760.0 {
             bar = bar.actions(app_actions(), Message::ToggleOverflow);
         }
