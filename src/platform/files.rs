@@ -102,6 +102,9 @@ async fn stage_batch(
         let file = tokio::fs::File::open(&path)
             .await
             .map_err(|_| "Could not open an attached file.")?;
+        // The kernel's SMB client fills what a file gained since its folder was
+        // listed with zeros, unless its name is looked up after opening it.
+        let _ = tokio::fs::symlink_metadata(&path).await;
         let metadata = file
             .metadata()
             .await
