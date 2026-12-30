@@ -51,8 +51,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/messages/releases/download/v0.1.25/messages-cargo-vendor-0.1.25.tar.xz",
-          "sha256": "cc807970e1fd68088e1030716dd77c1c4f5dd9996eca1f014ac71757d71146eb",
+          "url": "https://github.com/enz1m/messages/releases/download/v0.1.27/messages-cargo-vendor-0.1.27.tar.xz",
+          "sha256": "e45a31773def744e5d579cce556e626b391f8252c41325fe4c25499e6954a407",
           "strip-components": 1
         },
         {
