@@ -47,25 +47,20 @@ pub(crate) fn view<'a>(
     geometry: &enzui_iced_widgets::app_shell::ShellGeometry,
 ) -> Element<'a, Message> {
     let gap = app.themes.theme().spacing.space2;
-    let has_banner = has_conversation_banner(app, room);
+    let below_header = has_conversation_banner(app, room) || app.search_hit.is_some();
     let mut rail = geometry.scrollbar_safe_area();
-    rail.top = if app.search_hit.is_some() || has_banner {
-        gap
-    } else {
-        rail.top + gap
-    };
+    rail.top = gap;
     rail.bottom = rail.bottom.max(app.composer_height + gap);
-    build(
-        app,
-        room,
-        compact,
-        if has_banner {
-            gap.max(1.0)
-        } else {
-            geometry.content_inset[0]
-        },
-        rail,
-    )
+    let list = build(app, room, compact, gap.max(1.0), rail);
+    let top = if below_header {
+        0.0
+    } else {
+        geometry.content_inset[0]
+    };
+    container(list)
+        .padding(iced::Padding::ZERO.top(top))
+        .height(Length::Fill)
+        .into()
 }
 
 fn build<'a>(
