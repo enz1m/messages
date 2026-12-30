@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.28 — 2026-12-30
+
+- Messages scroll below the conversation heading.
+
 ## 0.1.27 — 2026-12-30
 
 - The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.
