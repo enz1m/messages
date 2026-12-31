@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.29 — 2026-12-31
+
+- Paste pictures into a message.
+
 ## 0.1.28 — 2026-12-30
 
 - Messages scroll below the conversation heading.
