@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.30 — 2026-12-31
+
+- Paste pictures that a program offers only as JPEG. Connections use stronger encryption where the server offers it.
+
 ## 0.1.29 — 2026-12-31
 
 - Paste pictures into a message.

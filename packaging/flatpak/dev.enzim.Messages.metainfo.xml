@@ -26,6 +26,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.1.30" date="2026-12-31">
+      <description><p>Paste pictures that a program offers only as JPEG. Connections use stronger encryption where the server offers it.</p></description>
+    </release>
     <release version="0.1.29" date="2026-12-31">
       <description><p>Paste pictures into a message.</p></description>
     </release>
