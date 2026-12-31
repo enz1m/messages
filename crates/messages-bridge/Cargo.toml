@@ -12,7 +12,7 @@ publish = false
 
 [features]
 call-fixtures = ["whatsapp", "whatsapp-rust/test-support"]
-whatsapp = ["dep:reqwest", "dep:whatsapp-rust", "dep:libsqlite3-sys", "whatsapp-rust/voip", "dep:async-channel"]
+whatsapp = ["dep:reqwest", "dep:rustls", "dep:whatsapp-rust", "dep:libsqlite3-sys", "whatsapp-rust/voip", "dep:async-channel"]
 matrix = ["dep:matrix-sdk", "dep:matrix-sdk-crypto", "dep:futures-util", "dep:chacha20poly1305", "dep:sha2"]
 
 [dependencies]
@@ -41,7 +41,8 @@ chacha20poly1305 = { version = "0.11", optional = true }
 sha2 = { version = "0.10", optional = true }
 matrix-sdk = { version = "=0.20.1", default-features = false, features = ["e2e-encryption", "sqlite", "bundled-sqlite", "rustls-aws-lc-rs"], optional = true }
 
-reqwest = { version = "0.12", optional = true, default-features = false, features = ["json", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"], optional = true }
+reqwest = { version = "0.12", optional = true, default-features = false, features = ["json", "rustls-tls-webpki-roots-no-provider"] }
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

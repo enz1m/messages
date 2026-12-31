@@ -60,6 +60,8 @@ impl Http {
     }
 
     fn builder() -> reqwest::ClientBuilder {
+        // reqwest takes the process default; later calls find it already set.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         Client::builder()
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(35))

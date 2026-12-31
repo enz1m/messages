@@ -59,6 +59,8 @@ fn capabilities() -> Capabilities {
 
 impl WhatsApp {
     pub async fn prepare(directory: &Path) -> anyhow::Result<(Arc<Self>, Bot)> {
+        // The SDK and reqwest both take the provider that is installed first.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let calls = Arc::new(calls::Manager::default());
         let event_calls = calls.clone();
         let cache = Cache::open(directory.join("messages.json")).await?;

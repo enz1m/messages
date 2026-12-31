@@ -17,7 +17,8 @@ tokio.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 async-trait = "0.1"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "multipart"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots-no-provider", "stream", "multipart"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }
 url = "2"
 futures-util = "0.3"
 
