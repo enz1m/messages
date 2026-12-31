@@ -37,14 +37,14 @@ tokio.workspace = true
 chrono.workspace = true
 uuid.workspace = true
 iced = { git = "https://github.com/enz1m/enzim-iced.git", rev = "92dc4338ea34f685fe5cfb6888bc6ccee76b703b", features = ["wgpu", "tiny-skia", "crisp", "web-colors", "thread-pool", "linux-theme-detection", "wayland", "wayland-dlopen", "wayland-decorations", "canvas", "svg", "a11y", "tokio"], default-features = false }
-enzui-iced-core = { package = "enzui-core", features = ["accesskit", "notification-freedesktop"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-iced-theme = { package = "enzui-theme", git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-iced-widgets = { package = "enzui-widgets", features = ["portal-dbus", "application-dbus", "emoji-picker"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-iced-agent = { package = "enzui-agent", features = ["iced-consumer", "background", "task-host"], optional = true, git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-iced-resources = { package = "enzui-resources", default-features = false, features = ["heif", "first-frame-previews"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-services = { features = ["secret-service"], git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-wayland = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
-enzui-parent-lease = { git = "https://github.com/enz1m/enzui.git", rev = "e4eac364c67f5c7074214ce3c3a22a68c1fb2be2" }
+enzui-iced-core = { package = "enzui-core", features = ["accesskit", "notification-freedesktop"], git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-iced-theme = { package = "enzui-theme", git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-iced-widgets = { package = "enzui-widgets", features = ["portal-dbus", "application-dbus", "emoji-picker"], git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-iced-agent = { package = "enzui-agent", features = ["iced-consumer", "background", "task-host"], optional = true, git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-iced-resources = { package = "enzui-resources", default-features = false, features = ["heif", "first-frame-previews"], git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-services = { features = ["secret-service"], git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-wayland = { git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
+enzui-parent-lease = { git = "https://github.com/enz1m/enzui.git", rev = "d423a15a3ec17fe34bf34eb2f7aaae381540c7b8" }
 
 [dev-dependencies]
 zbus = { version = "5.18", default-features = false, features = ["tokio"] }
