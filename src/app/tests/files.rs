@@ -301,3 +301,28 @@ async fn files_removing_a_draft_reclaims_its_copy_only_after_the_snapshot_commit
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn files_a_pasted_picture_is_attached_to_the_open_conversation() {
+    let directory = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await.unwrap();
+    let mut app = signal_app(directory.path(), &server).await;
+    let key = app.selected.clone().unwrap();
+    let session = app.session(key.account);
+    let pixels = [255, 0, 0, 255, 0, 0, 255, 128];
+    let picture = iced::advanced::clipboard::Image {
+        rgba: pixels.to_vec().into(),
+        size: iced::Size::new(2, 1),
+    };
+    let task = app.update(Message::PicturePasted(session, key, Some(picture)));
+    drive(&mut app, task).await;
+    let [file] = &app.current_room().unwrap().draft_attachments[..] else {
+        panic!("one attachment");
+    };
+    assert_eq!(file.mime, "image/png");
+    let stored = image::open(&file.path).unwrap().into_rgba8();
+    assert_eq!(
+        (stored.dimensions(), stored.into_raw()),
+        ((2, 1), pixels.to_vec())
+    );
+}

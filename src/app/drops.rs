@@ -40,17 +40,7 @@ impl App {
         paths: Vec<PathBuf>,
         finish: Box<dyn FnOnce() + Send>,
     ) -> Task<Message> {
-        if !self.session_is_current(session)
-            || session.account != room.account
-            || self.stopping()
-            || self.loading
-            || self.persistence_blocked
-            || self.dialog.is_some()
-            || self.popup.is_some()
-            || self.editing.is_some()
-            || self.chooser.is_pending()
-            || self.chooser_start.active.is_some()
-            || self.file_busy.contains(&room)
+        if !self.takes_files(session, &room)
             || !self
                 .store
                 .capabilities(&room)
@@ -84,6 +74,73 @@ impl App {
                 budget,
             ),
             move |result| Message::DropStaged(token, session, room.clone(), result),
+        )
+    }
+
+    fn takes_files(&self, session: Session, room: &RoomKey) -> bool {
+        self.session_is_current(session)
+            && session.account == room.account
+            && !self.stopping()
+            && !self.loading
+            && !self.persistence_blocked
+            && self.dialog.is_none()
+            && self.popup.is_none()
+            && self.editing.is_none()
+            && !self.chooser.is_pending()
+            && self.chooser_start.active.is_none()
+            && !self.file_busy.contains(room)
+    }
+
+    /// The composer pastes text itself, so a picture counts only when there is no text.
+    pub(super) fn paste_picture(&mut self) -> Task<Message> {
+        let Some(room) = self.selected.clone() else {
+            return Task::none();
+        };
+        let session = self.session(room.account);
+        iced::clipboard::read_text().then(move |text| {
+            if text.is_ok_and(|text| !text.is_empty()) {
+                return Task::none();
+            }
+            let room = room.clone();
+            iced::clipboard::read_image()
+                .map(move |picture| Message::PicturePasted(session, room.clone(), picture.ok()))
+        })
+    }
+
+    pub(super) fn picture_pasted(
+        &mut self,
+        session: Session,
+        room: RoomKey,
+        picture: Option<iced::advanced::clipboard::Image>,
+    ) -> Task<Message> {
+        let (Some(picture), true, Some(target)) = (
+            picture,
+            self.takes_files(session, &room),
+            self.store.room(&room),
+        ) else {
+            return Task::none();
+        };
+        if let Err(reason) = self
+            .store
+            .capabilities(&room)
+            .require(Capability::AttachFiles)
+        {
+            self.notice = Some(reason.into());
+            return Task::none();
+        }
+        let available = MAX_ATTACHMENTS.saturating_sub(target.draft_attachments.len());
+        let budget = MAX_ATTACHMENT_BYTES
+            .saturating_sub(target.draft_attachments.iter().map(|file| file.bytes).sum());
+        self.file_busy.insert(room.clone());
+        self.track_job(
+            super::jobs::Kind::Stage,
+            crate::platform::files::stage_picture(
+                self.file_root(&room).join("outgoing"),
+                picture,
+                available,
+                budget,
+            ),
+            move |result| Message::FilesStaged(session, room.clone(), result),
         )
     }
 

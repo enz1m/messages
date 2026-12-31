@@ -193,6 +193,10 @@ impl App {
                 return self.finish_invite_response(session, key, accept, result);
             }
             Message::AttachFiles => return self.attach_files(),
+            Message::PastePicture => return self.paste_picture(),
+            Message::PicturePasted(session, room, picture) => {
+                return self.picture_pasted(session, room, picture);
+            }
             Message::FilesDropped(session, room, drop) => {
                 return self.dropped_files(session, room, drop);
             }

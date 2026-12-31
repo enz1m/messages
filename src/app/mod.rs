@@ -148,6 +148,12 @@ pub enum Message {
         Result<Option<iced::widget::image::Handle>, ()>,
     ),
     AttachFiles,
+    PastePicture,
+    PicturePasted(
+        lifecycle::Session,
+        RoomKey,
+        Option<iced::advanced::clipboard::Image>,
+    ),
     DeleteConversation(RoomKey),
     RespondInvite(RoomKey, bool),
     InviteResponded(lifecycle::Session, RoomKey, bool, Result<(), String>),

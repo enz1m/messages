@@ -92,6 +92,69 @@ pub async fn stage(
     result
 }
 
+/// Stores a picture from the clipboard as a PNG file.
+pub async fn stage_picture(
+    root: PathBuf,
+    picture: iced::advanced::clipboard::Image,
+    available: usize,
+    budget: u64,
+) -> Result<Vec<OutgoingAttachment>, String> {
+    let _permit = FILE_JOBS
+        .acquire()
+        .await
+        .map_err(|_| "File processing stopped.")?;
+    if available == 0 {
+        return Err("Attach at most 10 files at a time.".into());
+    }
+    let png = tokio::task::spawn_blocking(move || {
+        use image::ImageEncoder;
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(
+                &picture.rgba,
+                picture.size.width,
+                picture.size.height,
+                image::ExtendedColorType::Rgba8,
+            )
+            .map(|()| png)
+    })
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .ok_or("Could not store an attached file.")?;
+    let bytes = png.len() as u64;
+    if bytes > budget {
+        return Err("Attachments can total up to 100 MB per message.".into());
+    }
+    let id = Uuid::new_v4();
+    let directory = root.join(id.to_string());
+    private_directory(&directory).await?;
+    let name = "Picture.png".to_owned();
+    let path = directory.join(&name);
+    let stored = async {
+        let mut options = tokio::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut output = options.open(&path).await?;
+        output.write_all(&png).await?;
+        output.sync_all().await
+    }
+    .await;
+    if stored.is_err() {
+        let _ = tokio::fs::remove_dir_all(directory).await;
+        return Err("Could not store an attached file.".into());
+    }
+    sync_directory(&directory).await?;
+    Ok(vec![OutgoingAttachment {
+        id,
+        path,
+        name,
+        bytes,
+        mime: "image/png".into(),
+    }])
+}
+
 async fn stage_batch(
     root: &Path,
     paths: Vec<PathBuf>,

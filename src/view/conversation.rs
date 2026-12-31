@@ -798,6 +798,7 @@ fn composer<'a>(app: &'a App, room: &'a Conversation, side_padding: f32) -> Elem
         .radius(enzui_iced_theme::text_defaults::shape_radius(|s| s.field))
         .font_from_theme(app.themes.theme())
         .on_submit(Message::Send)
+        .on_paste(Message::PastePicture)
         .variant(enzui_iced_widgets::text_area::TextAreaVariant::Plain);
     let actions = row![emoji]
         .extend(

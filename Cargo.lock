@@ -1015,6 +1015,7 @@ dependencies = [
  "enzui-widgets",
  "iced",
  "iced_runtime",
+ "image",
  "messages-core",
  "messages-media",
  "messages-protocols",
