@@ -108,6 +108,8 @@ pub struct SyncBatch {
     pub device_reads: Vec<messages_core::DeviceRead>,
     pub read_through: Vec<(RoomKey, i64)>,
     pub removed_rooms: Vec<RoomKey>,
+    /// Event IDs in server order, before edits and reactions are folded into older messages.
+    pub timelines: std::collections::BTreeMap<RoomKey, Vec<String>>,
     /// Equal for two batches with the same contents, when the caller computed it.
     pub fingerprint: Option<u64>,
 }
@@ -123,6 +125,9 @@ pub struct TypingUpdate {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct HistoryPage {
     pub messages: Vec<ChatMessage>,
+    /// The messages the page itself holds, where `messages` can also have older ones it changes.
+    #[serde(default)]
+    pub events: Vec<String>,
     pub next: Option<String>,
 }
 
@@ -217,7 +222,11 @@ pub trait Adapter: Send + Sync {
         let next = (messages.len() >= 50)
             .then(|| messages.first().map(|message| message.id.clone()))
             .flatten();
-        Ok(HistoryPage { messages, next })
+        Ok(HistoryPage {
+            messages,
+            events: Vec::new(),
+            next,
+        })
     }
     async fn attachment(
         &self,

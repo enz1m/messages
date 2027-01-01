@@ -38,7 +38,12 @@ pub fn fingerprint(batch: &SyncBatch) -> Option<u64> {
     write!(
         digest,
         "{:?}",
-        (&batch.user_id, &batch.conversations, &batch.read_through)
+        (
+            &batch.user_id,
+            &batch.conversations,
+            &batch.read_through,
+            &batch.timelines
+        )
     )
     .ok()?;
     Some(digest.0.finish())
@@ -54,7 +59,7 @@ impl App {
         &mut self,
         account: AccountId,
         result: Result<SyncBatch, AdapterError>,
-    ) {
+    ) -> Vec<messages_core::RoomKey> {
         self.syncing.remove(&account);
         let session = self.session(account);
         match result {
@@ -63,7 +68,7 @@ impl App {
                 if self.notice.as_ref().is_some_and(|n| n.sync_owner(session)) {
                     self.notice = None;
                 }
-                self.apply_sync(account, batch);
+                return self.apply_sync(account, batch);
             }
             Err(error) if temporary(&error) => self.defer_sync(session, &error),
             Err(error) => {
@@ -78,6 +83,7 @@ impl App {
                 }
             }
         }
+        Vec::new()
     }
     pub(super) fn defer_sync(&mut self, session: Session, error: &AdapterError) {
         let now = Instant::now();

@@ -729,7 +729,9 @@ impl App {
                 }
             }
             Message::Synced(account, result) => {
-                self.sync_finished(account, result);
+                let gaps = self.sync_finished(account, result);
+                // The first page of what was missed; Load Older brings the rest.
+                return Task::batch(gaps.into_iter().map(|key| self.load_older(key)));
             }
             Message::TranscriptViewport(key, size) => return self.transcript_viewport(key, size),
             Message::TranscriptMeasured(key, generation, row, measurement) => {

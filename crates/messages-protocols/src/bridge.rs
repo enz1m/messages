@@ -408,7 +408,11 @@ impl Adapter for Bridge {
                 .then(|| messages.first().map(|message| message.id.clone()))
                 .flatten()
         };
-        Ok(crate::HistoryPage { messages, next })
+        Ok(crate::HistoryPage {
+            messages,
+            events: Vec::new(),
+            next,
+        })
     }
 
     async fn start_conversation(&self, recipient: &str) -> Result<Conversation, AdapterError> {

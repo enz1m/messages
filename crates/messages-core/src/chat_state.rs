@@ -8,6 +8,17 @@ pub struct ChatState {
     pub key: RoomKey,
     pub read_through: i64,
     pub deleted_through: i64,
+    /// Last event observed in timeline order, never from a send acknowledgement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_head: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    gaps: Vec<HistoryGap>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct HistoryGap {
+    boundary: String,
+    resume: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -50,10 +61,83 @@ impl MessageStore {
                     key: key.clone(),
                     read_through: 0,
                     deleted_through: 0,
+                    sync_head: None,
+                    gaps: Vec::new(),
                 });
                 self.chat_states.len() - 1
             });
         &mut self.chat_states[index]
+    }
+
+    /// Records a timeline in server order and returns whether a new gap needs its first page.
+    pub fn follow_timeline(
+        &mut self,
+        key: &RoomKey,
+        events: &[String],
+        limited_before: Option<String>,
+    ) -> bool {
+        let state = self.state_mut(key);
+        let boundary = state.sync_head.clone();
+        if let Some(last) = events.last() {
+            state.sync_head = Some(last.clone());
+        }
+        let Some(cursor) = limited_before else {
+            return false;
+        };
+        if boundary.as_ref().is_some_and(|id| events.contains(id)) {
+            return false;
+        }
+        let Some(room) = self.room_mut(key) else {
+            return false;
+        };
+        if room.messages.is_empty() || (room.has_older && room.pagination.as_ref() == Some(&cursor))
+        {
+            return false;
+        }
+        let resume = room.pagination.replace(cursor).filter(|_| room.has_older);
+        room.has_older = true;
+        // Without a saved boundary only the start of history proves coverage.
+        if let Some(boundary) = boundary {
+            self.state_mut(key)
+                .gaps
+                .push(HistoryGap { boundary, resume });
+        }
+        true
+    }
+
+    /// Adds a page of older history. `events` names the messages the page itself holds, unlike
+    /// older ones it only changes.
+    pub fn merge_history(
+        &mut self,
+        key: &RoomKey,
+        messages: Vec<ChatMessage>,
+        events: &[String],
+        next: Option<String>,
+    ) -> Result<(), StoreError> {
+        self.merge_messages(key, messages)?;
+        let gaps = self
+            .chat_states
+            .iter_mut()
+            .find(|state| &state.key == key)
+            .map(|state| &mut state.gaps);
+        let next = match gaps {
+            Some(gaps) if next.is_none() => {
+                gaps.clear();
+                None
+            }
+            Some(gaps)
+                if gaps
+                    .last()
+                    .is_some_and(|gap| events.contains(&gap.boundary)) =>
+            {
+                gaps.pop().and_then(|gap| gap.resume)
+            }
+            _ => next,
+        };
+        let room = self.room_mut(key).ok_or(StoreError::MissingRoom)?;
+        room.has_older = next.is_some();
+        room.pagination = next;
+        Ok(())
     }
 
     pub fn mark_chat_read(&mut self, key: &RoomKey, through: i64) {
@@ -140,6 +224,8 @@ impl MessageStore {
         self.conversations.retain(|room| &room.key != key);
         self.revisions.retain(|revision| !revision.belongs_to(key));
         let state = self.state_mut(key);
+        state.gaps.clear();
+        state.sync_head = None;
         state.deleted_through = state.deleted_through.max(through);
         state.read_through = state.read_through.max(through);
         Ok(())

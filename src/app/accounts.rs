@@ -284,7 +284,7 @@ impl App {
         )
     }
 
-    pub(super) fn apply_sync(&mut self, id: Uuid, batch: SyncBatch) {
+    pub(super) fn apply_sync(&mut self, id: Uuid, batch: SyncBatch) -> Vec<messages_core::RoomKey> {
         if let Some(user) = batch.user_id.as_ref()
             && self.store.accounts.iter().any(|account| {
                 account.id == id && !account.user_id.is_empty() && account.user_id != *user
@@ -304,7 +304,7 @@ impl App {
             }
             self.notice = Some(reason.into());
             self.changed();
-            return;
+            return Vec::new();
         }
         // Helpers send every chat again each time. Only something new is worth saving.
         let mut changed = batch.fingerprint.is_none()
@@ -337,6 +337,7 @@ impl App {
                 account.capabilities = adapter.capabilities();
             }
         }
+        let mut gaps = Vec::new();
         for mut incoming in batch.conversations {
             incoming.draft.clear();
             incoming.draft_attachments.clear();
@@ -355,6 +356,15 @@ impl App {
                 && messages.is_empty()
             {
                 continue;
+            }
+            if let Some(events) = batch.timelines.get(&key)
+                && self.store.follow_timeline(
+                    &key,
+                    events,
+                    incoming.pagination.clone().filter(|_| incoming.has_older),
+                )
+            {
+                gaps.push(key.clone());
             }
             if let Some(existing) = self.store.room_mut(&key) {
                 existing.title = incoming.title;
@@ -489,6 +499,7 @@ impl App {
         if changed {
             self.changed();
         }
+        gaps
     }
     fn merge_live_messages(
         &mut self,

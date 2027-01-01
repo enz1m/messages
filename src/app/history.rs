@@ -131,11 +131,9 @@ impl App {
                 );
             }
             Ok(page) => {
-                let _ = self.store.merge_messages(&key, page.messages);
-                if let Some(room) = self.store.room_mut(&key) {
-                    room.has_older = page.next.is_some();
-                    room.pagination = page.next;
-                }
+                let _ = self
+                    .store
+                    .merge_history(&key, page.messages, &page.events, page.next);
                 self.changed();
                 return self.save();
             }

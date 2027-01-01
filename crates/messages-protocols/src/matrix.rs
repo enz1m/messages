@@ -407,7 +407,15 @@ impl Adapter for Matrix {
         };
         if let Some(rooms) = value["rooms"]["join"].as_object() {
             for (id, data) in rooms {
-                batch.conversations.push(self.parse_room(id, data)?);
+                let room = self.parse_room(id, data)?;
+                let events = data["timeline"]["events"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|event| event["event_id"].as_str().map(str::to_owned))
+                    .collect();
+                batch.timelines.insert(room.key.clone(), events);
+                batch.conversations.push(room);
             }
         }
         if let Some(rooms) = value["rooms"]["invite"].as_object() {
@@ -471,6 +479,10 @@ impl Adapter for Matrix {
             .ok_or_else(|| AdapterError::InvalidData("missing message history".into()))?;
         Ok(crate::HistoryPage {
             messages: self.parse_events(&room.room, events)?,
+            events: events
+                .iter()
+                .filter_map(|event| event["event_id"].as_str().map(str::to_owned))
+                .collect(),
             next: value["end"].as_str().map(str::to_owned),
         })
     }

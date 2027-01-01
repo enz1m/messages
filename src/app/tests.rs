@@ -268,3 +268,102 @@ async fn lifecycle_account_identity_change_does_not_mix_remote_conversations() {
         ConnectionState::Failed(_)
     ));
 }
+
+#[tokio::test]
+async fn messages_missed_in_a_busy_chat_load_between_the_old_and_the_new() {
+    let directory = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await.unwrap();
+    let mut app = matrix_app(directory.path(), &server).await;
+    let key = app.selected.clone().unwrap();
+    let account = key.account;
+    let post = |count: usize| {
+        let events = (0..count)
+            .map(|index| {
+                serde_json::json!({"event_id":format!("$post-{index}"),"type":"m.room.message",
+                    "sender":"@alex:example.test","origin_server_ts":1_791_510_100_000_i64 + index as i64,
+                    "content":{"msgtype":"m.text","body":format!("Post {index}")}})
+            })
+            .collect();
+        let mut state = server.state.lock().unwrap();
+        state.matrix_events.insert(key.room.clone(), events);
+    };
+    app.store.room_mut(&key).unwrap().messages.clear();
+    let count = |app: &App| app.store.room(&key).unwrap().messages.len();
+
+    post(15);
+    let task = app.sync_account(account);
+    drive(&mut app, task).await;
+    assert_eq!(count(&app), 15);
+    assert!(!app.store.room(&key).unwrap().has_older);
+
+    let mut snapshot = serde_json::to_value(&app.store).unwrap();
+    for state in snapshot["chat_states"].as_array_mut().unwrap() {
+        state.as_object_mut().unwrap().remove("sync_head");
+    }
+    let mut app = matrix_app(directory.path(), &server).await;
+    app.store = serde_json::from_value(snapshot).unwrap();
+    post(200);
+    let task = app.sync_account(account);
+    drive(&mut app, task).await;
+    assert_eq!(count(&app), 15 + 20 + 50);
+    for _ in 0..3 {
+        let task = app.load_older(key.clone());
+        drive(&mut app, task).await;
+    }
+    assert_eq!(count(&app), 200);
+    assert!(!app.store.room(&key).unwrap().has_older);
+}
+
+#[tokio::test]
+async fn an_acknowledged_post_does_not_end_a_gap_after_restart() {
+    let directory = tempfile::tempdir().unwrap();
+    let server = TestServer::start().await.unwrap();
+    let mut app = matrix_app(directory.path(), &server).await;
+    let key = app.selected.clone().unwrap();
+    let events: Vec<_> = (0..200)
+        .map(|i| {
+            serde_json::json!({
+                "event_id":format!("$post-{i}"), "type":"m.room.message",
+                "sender":"@you:example.test","origin_server_ts":1_791_510_100_000_i64 + i,
+                "content":{"msgtype":"m.text","body":format!("Post {i}")}
+            })
+        })
+        .collect();
+    app.store.room_mut(&key).unwrap().messages.clear();
+    server
+        .state
+        .lock()
+        .unwrap()
+        .matrix_events
+        .insert(key.room.clone(), events[..75].to_vec());
+    let task = app.sync_account(key.account);
+    drive(&mut app, task).await;
+    let request = app
+        .store
+        .queue_message(&key, "Post 150".into(), chrono::Utc::now())
+        .unwrap();
+    app.store
+        .acknowledge(&key, request.transaction, "$post-150".into());
+    let saved = serde_json::to_vec(&app.store).unwrap();
+    let mut app = matrix_app(directory.path(), &server).await;
+    app.store = serde_json::from_slice(&saved).unwrap();
+    server
+        .state
+        .lock()
+        .unwrap()
+        .matrix_events
+        .insert(key.room.clone(), events);
+    let task = app.sync_account(key.account);
+    drive(&mut app, task).await;
+    assert_eq!(
+        app.store.room(&key).unwrap().pagination.as_deref(),
+        Some("offset:130")
+    );
+    for _ in 0..2 {
+        let task = app.load_older(key.clone());
+        drive(&mut app, task).await;
+    }
+    let room = app.store.room(&key).unwrap();
+    assert!(room.messages.iter().any(|message| message.id == "$post-75"));
+    assert_eq!(room.pagination.as_deref(), Some("offset:55"));
+}
