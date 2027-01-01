@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.31 — 2027-01-01
+
+- Busy Matrix chats catch up on missed messages. Signal tells you when an edit or removal did not reach everyone.
+
 ## 0.1.30 — 2026-12-31
 
 - Paste pictures that a program offers only as JPEG. Connections use stronger encryption where the server offers it.
