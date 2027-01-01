@@ -124,3 +124,7 @@ real accounts. They do not qualify provider interoperability or hardware calls.
 See [contributing](CONTRIBUTING.md) for workspace structure and helper checks.
 
 Licensed under [MIT](LICENSE); third-party helpers retain their own licenses.
+
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
