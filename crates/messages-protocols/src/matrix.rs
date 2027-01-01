@@ -170,7 +170,7 @@ impl Matrix {
             .map_err(|_| AdapterError::InvalidData("Timeline state unavailable".into()))?;
         let mut updated = std::collections::BTreeMap::new();
         for event in events {
-            if let Some(message) = timeline.apply(room, event, &self.config.user_id)? {
+            if let Some(message) = timeline.apply(room, event, &self.config.user_id) {
                 updated.insert(message.id.clone(), message);
             }
         }

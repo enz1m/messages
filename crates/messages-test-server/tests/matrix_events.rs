@@ -131,3 +131,30 @@ async fn matrix_events_replay_relations_out_of_order_and_redact_without_resurrec
     assert!(history[0].deleted);
     assert!(history[0].body.is_empty());
 }
+
+#[tokio::test]
+async fn matrix_events_one_malformed_event_does_not_hold_up_the_others() {
+    let server = TestServer::start().await.unwrap();
+    let keyless = event(
+        "$keyless",
+        "m.reaction",
+        OWN,
+        2000,
+        json!({"m.relates_to":{"rel_type":"m.annotation","event_id":"$base"}}),
+    );
+    server
+        .state
+        .lock()
+        .unwrap()
+        .matrix_events
+        .insert(ROOM.into(), vec![keyless, message()]);
+    let adapter = Registry::default()
+        .connect(config(&server), Some("test-token".into()))
+        .unwrap();
+    let batch = adapter.sync(None).await.unwrap();
+    let room = batch
+        .conversations
+        .iter()
+        .find(|room| room.key.room == ROOM);
+    assert_eq!(room.unwrap().messages[0].body, "Original body");
+}

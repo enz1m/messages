@@ -46,7 +46,15 @@ struct Annotation {
 }
 
 impl MatrixTimeline {
-    pub fn apply(
+    /// Leaves out an event it cannot read, so one of them never holds up the others.
+    pub fn apply(&mut self, room: &str, event: &Value, own: &str) -> Option<ChatMessage> {
+        self.reduce(room, event, own).unwrap_or_else(|error| {
+            eprintln!("enzim-messages: skipped a Matrix event: {error}");
+            None
+        })
+    }
+
+    fn reduce(
         &mut self,
         room: &str,
         event: &Value,

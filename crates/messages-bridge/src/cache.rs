@@ -78,7 +78,7 @@ impl Cache {
             && event["event_id"]
                 .as_str()
                 .is_some_and(|id| self.matrix.awaiting_keys(&key.room, id));
-        let message = self.matrix.apply(&key.room, event, own)?;
+        let message = self.matrix.apply(&key.room, event, own);
         if relation_placeholder
             && let Some(room) = self.store.room_mut(key)
             && let Some(message) = room

@@ -72,7 +72,11 @@ impl App {
             }
             Err(error) if temporary(&error) => self.defer_sync(session, &error),
             Err(error) => {
-                self.sync_retry.remove(&account);
+                if matches!(error, AdapterError::InvalidData(_)) {
+                    self.back_off(account, &error);
+                } else {
+                    self.sync_retry.remove(&account);
+                }
                 if let Some(entry) = self.store.accounts.iter_mut().find(|a| a.id == account) {
                     entry.connection = if matches!(error, AdapterError::Authentication) {
                         ConnectionState::NeedsAuthentication(error.to_string())
@@ -85,9 +89,10 @@ impl App {
         }
         Vec::new()
     }
-    pub(super) fn defer_sync(&mut self, session: Session, error: &AdapterError) {
+    /// Sets the time of the next try, and returns when the failures began.
+    fn back_off(&mut self, account: AccountId, error: &AdapterError) -> Instant {
         let now = Instant::now();
-        let retry = self.sync_retry.entry(session.account).or_insert(Retry {
+        let retry = self.sync_retry.entry(account).or_insert(Retry {
             first: now,
             attempts: 0,
             due: now,
@@ -100,6 +105,11 @@ impl App {
             _ => Duration::from_secs(2u64.pow(retry.attempts.min(6)).min(60)),
         };
         retry.due = now + delay;
+        retry.first
+    }
+
+    pub(super) fn defer_sync(&mut self, session: Session, error: &AdapterError) {
+        let first = self.back_off(session.account, error);
         if let Some(entry) = self
             .store
             .accounts
@@ -107,7 +117,7 @@ impl App {
             .find(|a| a.id == session.account)
         {
             entry.connection = ConnectionState::Connecting;
-            if retry.first.elapsed() >= Duration::from_secs(120)
+            if first.elapsed() >= Duration::from_secs(120)
                 && self.notice.as_ref().is_none_or(|n| n.sync_owner(session))
             {
                 self.notice = Some(Notice::sync(session, &entry.label));
