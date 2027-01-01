@@ -488,20 +488,7 @@ impl Adapter for Signal {
             }
         }
         let result = self.rpc("send", params).await?;
-        if result["results"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|entry| {
-                entry["type"]
-                    .as_str()
-                    .is_some_and(|status| status != "SUCCESS")
-            })
-        {
-            return Err(AdapterError::InvalidData(
-                "Signal could not deliver to every recipient. Check Signal before retrying.".into(),
-            ));
-        }
+        delivered(&result)?;
         let timestamp = result["timestamp"]
             .as_i64()
             .ok_or_else(|| AdapterError::InvalidData("missing send timestamp".into()))?;
@@ -564,7 +551,29 @@ impl Adapter for Signal {
                 "sendTyping"
             }
         };
-        self.rpc(method, params).await?;
+        let result = self.rpc(method, params).await?;
+        // A correction or removal that misses someone leaves them with the old message.
+        if matches!(method, "send" | "remoteDelete") {
+            delivered(&result)?;
+        }
         Ok(())
     }
+}
+
+fn delivered(result: &Value) -> Result<(), AdapterError> {
+    if result["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|entry| {
+            entry["type"]
+                .as_str()
+                .is_some_and(|status| status != "SUCCESS")
+        })
+    {
+        return Err(AdapterError::InvalidData(
+            "Signal could not deliver to every recipient. Check Signal before retrying.".into(),
+        ));
+    }
+    Ok(())
 }

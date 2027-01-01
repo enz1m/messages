@@ -139,7 +139,7 @@ pub(super) fn handle(
                         target.edited = true;
                         return reply(
                             200,
-                            json!({"jsonrpc":"2.0","id":body["id"],"result":{"timestamp":chrono::Utc::now().timestamp_millis()}}),
+                            json!({"jsonrpc":"2.0","id":body["id"],"result":{"timestamp":chrono::Utc::now().timestamp_millis(),"results":state.signal_results}}),
                         );
                     }
                     let Some(message) = insert_message(
@@ -164,7 +164,7 @@ pub(super) fn handle(
                     );
                 }
                 "sendReaction" | "remoteDelete" | "sendReceipt" | "sendTyping" => {
-                    json!({"timestamp":chrono::Utc::now().timestamp_millis()})
+                    json!({"timestamp":chrono::Utc::now().timestamp_millis(),"results":state.signal_results})
                 }
                 _ => {
                     return reply(

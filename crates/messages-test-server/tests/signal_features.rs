@@ -1,7 +1,8 @@
 use messages_core::{
-    Attachment, Capability, OutgoingAttachment, ProtocolId, RoomKey, SendRequest, fixture,
+    Attachment, Capability, ChatMessage, OutgoingAttachment, ProtocolId, RoomKey, SendRequest,
+    fixture,
 };
-use messages_protocols::{ConnectionConfig, Registry};
+use messages_protocols::{ConnectionConfig, MessageAction, Registry};
 use messages_test_server::TestServer;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -209,4 +210,40 @@ async fn signal_features_protected_content_is_not_retained_in_local_history() {
         assert!(messages[0].reply_to.is_none());
     }
     assert!(batch.changes.is_empty());
+}
+
+#[tokio::test]
+async fn signal_features_a_correction_that_misses_a_recipient_is_reported() {
+    let server = TestServer::start().await.unwrap();
+    let message = {
+        let state = server.state.lock().unwrap();
+        let room = &state.store.conversations[0];
+        let own = room.messages.iter().find(|message| message.own).unwrap();
+        ChatMessage {
+            id: format!("you:{}", own.timestamp.timestamp_millis()),
+            ..own.clone()
+        }
+    };
+    let room = RoomKey::new(fixture::account_id(0), "+15550100001");
+    let adapter = Registry::default().connect(config(&server), None).unwrap();
+    for (results, reported) in [
+        (vec![json!({"type":"SUCCESS"})], false),
+        (
+            vec![json!({"type":"SUCCESS"}), json!({"type":"NETWORK_FAILURE"})],
+            true,
+        ),
+    ] {
+        server.state.lock().unwrap().signal_results = results;
+        for action in [
+            MessageAction::Edit {
+                message: message.clone(),
+                body: "Half past nine".into(),
+            },
+            MessageAction::Delete {
+                message: message.clone(),
+            },
+        ] {
+            assert_eq!(adapter.action(&room, action).await.is_err(), reported);
+        }
+    }
 }
