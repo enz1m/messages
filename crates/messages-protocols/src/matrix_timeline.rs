@@ -135,6 +135,7 @@ impl MatrixTimeline {
                 id: id.into(),
                 transaction: event["unsigned"]["transaction_id"]
                     .as_str()
+                    .map(|id| id.strip_suffix("-0").unwrap_or(id))
                     .and_then(|id| uuid::Uuid::parse_str(id).ok()),
                 sender: sender.into(),
                 sender_name: sender

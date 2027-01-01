@@ -928,9 +928,24 @@ impl App {
                 }
                 let requests = std::mem::take(&mut self.dispatch_after_save);
                 let mut tasks = vec![credentials];
+                // One after the other in a chat, so files chosen together arrive in their order.
+                let mut rooms: Vec<(Option<messages_core::RoomKey>, Task<Message>)> = Vec::new();
                 for transaction in requests {
-                    tasks.push(self.dispatch_send(transaction));
+                    let room = self
+                        .store
+                        .outbox
+                        .iter()
+                        .find(|item| item.request.transaction == transaction)
+                        .map(|item| item.request.room.clone());
+                    let send = self.dispatch_send(transaction);
+                    match rooms.iter_mut().find(|(known, _)| *known == room) {
+                        Some((_, sends)) => {
+                            *sends = std::mem::replace(sends, Task::none()).chain(send);
+                        }
+                        None => rooms.push((room, send)),
+                    }
                 }
+                tasks.extend(rooms.into_iter().map(|(_, sends)| sends));
                 return Task::batch(tasks);
             }
         }

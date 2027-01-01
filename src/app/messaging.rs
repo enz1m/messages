@@ -43,10 +43,13 @@ impl App {
             .store
             .queue_with_attachments(&key, body, attachments, Utc::now())
         {
-            Ok(request) => {
+            Ok(requests) => {
                 self.editor = text_editor::Content::new();
-                let stop = self.stop_typing(&key);
-                Task::batch([stop, self.stage_send(request.transaction)])
+                let mut tasks = vec![self.stop_typing(&key)];
+                for request in requests {
+                    tasks.push(self.stage_send(request.transaction));
+                }
+                Task::batch(tasks)
             }
             Err(error) => {
                 self.notice = Some(error.to_string().into());

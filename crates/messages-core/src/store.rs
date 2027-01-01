@@ -69,15 +69,18 @@ impl MessageStore {
         now: DateTime<Utc>,
     ) -> Result<SendRequest, StoreError> {
         self.queue_with_attachments(key, body, Vec::new(), now)
+            .map(|mut requests| requests.remove(0))
     }
 
+    /// Matrix and WhatsApp carry one file per message, so each file there becomes its own
+    /// message and send, with the text and the reply on the first.
     pub fn queue_with_attachments(
         &mut self,
         key: &RoomKey,
         body: String,
         attachments: Vec<crate::OutgoingAttachment>,
         now: DateTime<Utc>,
-    ) -> Result<SendRequest, StoreError> {
+    ) -> Result<Vec<SendRequest>, StoreError> {
         if self.room(key).is_none() {
             return Err(StoreError::MissingRoom);
         }
@@ -110,54 +113,67 @@ impl MessageStore {
             .find(|a| a.id == key.account)
             .ok_or(StoreError::MissingAccount)?;
         let sender = account.user_id.clone();
-        let transaction = Uuid::new_v4();
+        let apart = matches!(account.protocol.as_str(), "matrix" | "whatsapp");
         let room = self.room_mut(key).ok_or(StoreError::MissingRoom)?;
         if room.reply_to.is_some() {
             capabilities
                 .require(Capability::Reply)
                 .map_err(StoreError::Unsupported)?;
         }
-        let request = SendRequest {
-            transaction,
-            room: key.clone(),
-            body: body.clone(),
-            reply_to: room.reply_to.take(),
-            attachments: attachments.clone(),
+        let groups = if apart && attachments.len() > 1 {
+            attachments.into_iter().map(|file| vec![file]).collect()
+        } else {
+            vec![attachments]
         };
-        room.messages.push(ChatMessage {
-            content_state: Some(crate::MessageContentState::Available),
-            id: format!("local:{transaction}"),
-            transaction: Some(transaction),
-            sender,
-            sender_name: "You".into(),
-            own: true,
-            body,
-            timestamp: now,
-            delivery: Delivery::Queued,
-            edited: false,
-            deleted: false,
-            reply_to: request.reply_to.clone(),
-            reactions: Vec::new(),
-            attachments: attachments
-                .iter()
-                .map(|file| crate::Attachment {
-                    id: format!("local:{}", file.id),
-                    name: file.name.clone(),
-                    mime: file.mime.clone(),
-                    bytes: file.bytes,
-                    remote_url: Some(file.path.to_string_lossy().into_owned()),
-                })
-                .collect(),
-        });
+        let mut body = Some(body);
+        let mut requests = Vec::with_capacity(groups.len());
+        for attachments in groups {
+            let transaction = Uuid::new_v4();
+            let request = SendRequest {
+                transaction,
+                room: key.clone(),
+                body: body.take().unwrap_or_default(),
+                reply_to: room.reply_to.take(),
+                attachments,
+            };
+            room.messages.push(ChatMessage {
+                content_state: Some(crate::MessageContentState::Available),
+                id: format!("local:{transaction}"),
+                transaction: Some(transaction),
+                sender: sender.clone(),
+                sender_name: "You".into(),
+                own: true,
+                body: request.body.clone(),
+                timestamp: now,
+                delivery: Delivery::Queued,
+                edited: false,
+                deleted: false,
+                reply_to: request.reply_to.clone(),
+                reactions: Vec::new(),
+                attachments: request
+                    .attachments
+                    .iter()
+                    .map(|file| crate::Attachment {
+                        id: format!("local:{}", file.id),
+                        name: file.name.clone(),
+                        mime: file.mime.clone(),
+                        bytes: file.bytes,
+                        remote_url: Some(file.path.to_string_lossy().into_owned()),
+                    })
+                    .collect(),
+            });
+            requests.push(request);
+        }
         room.draft.clear();
         room.draft_attachments.clear();
-        self.outbox.push(OutboxItem {
-            request: request.clone(),
-            created_at: now,
-            attempts: 0,
-            state: OutboxState::Queued,
-        });
-        Ok(request)
+        self.outbox
+            .extend(requests.iter().map(|request| OutboxItem {
+                request: request.clone(),
+                created_at: now,
+                attempts: 0,
+                state: OutboxState::Queued,
+            }));
+        Ok(requests)
     }
 
     pub fn begin_send(&mut self, transaction: Uuid) -> Result<SendRequest, StoreError> {
@@ -254,10 +270,21 @@ impl MessageStore {
         key: &RoomKey,
         incoming: Vec<ChatMessage>,
     ) -> Result<(), StoreError> {
-        let incoming = incoming
+        let mut incoming = incoming
             .into_iter()
             .filter(|message| self.admits_message(key, message))
             .collect::<Vec<_>>();
+        // A first file echo cannot confirm a saved Matrix send with several files.
+        for message in &mut incoming {
+            if let Some(id) = message.transaction
+                && message.id.starts_with('$')
+                && self.outbox.iter().any(|item| {
+                    item.request.transaction == id && item.request.attachments.len() > 1
+                })
+            {
+                message.transaction = None;
+            }
+        }
         let room = self.room_mut(key).ok_or(StoreError::MissingRoom)?;
         let mut confirmed = std::collections::HashSet::new();
         let mut index =
